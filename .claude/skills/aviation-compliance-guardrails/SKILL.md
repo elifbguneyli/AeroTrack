@@ -19,7 +19,8 @@ customs or export-control system. Source: docs/06 §5.
 ## Must
 - Use neutral status wording: **Documents complete**, **Documents missing**, **Data mismatch**, **Quarantine**,
   **Quarantine – suspect**, **Serviceable stock** (inventory status only).
-- Show a persistent banner: "Educational prototype — synthetic data — not for operational or airworthiness use."
+- Show a persistent banner (exact, per domain review FD-1): "Educational prototype — synthetic data only — not a
+  certified aviation maintenance or airworthiness system. Not for operational use."
 - Mark any regulatory statement needing confirmation as `[NEEDS PROFESSIONAL VERIFICATION]`.
 - Watermark seed documents "SYNTHETIC — NOT A REAL CERTIFICATE".
 

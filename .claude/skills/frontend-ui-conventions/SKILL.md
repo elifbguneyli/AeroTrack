@@ -4,7 +4,8 @@ description: "AeroTrack UI conventions: layout, components, status chips and neu
 ---
 # Frontend & UI conventions
 
-- Persistent top banner: "Educational prototype — synthetic data — not for operational or airworthiness use."
+- Persistent top banner (exact, FD-1): "Educational prototype — synthetic data only — not a certified aviation
+  maintenance or airworthiness system. Not for operational use."
 - Layout: left nav by domain (Dashboard, AOG, Requirements, RFQs, Orders, Repairs, Inventory, Shipments,
   Suppliers, Documents, KPIs, Admin); global search for P/N, S/N, order no., AWB.
 - Status chips: one colour family per meaning — neutral (draft), info (in progress), warning (waiting/overdue),
