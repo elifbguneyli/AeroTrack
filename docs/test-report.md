@@ -187,3 +187,27 @@ node e2e/smoke.mjs && node e2e/guardrail-scan.mjs && node e2e/sec-hooks.mjs
 ```
 
 Files added by QA: `web/e2e/smoke.mjs`, `web/e2e/guardrail-scan.mjs`, `web/e2e/sec-hooks.mjs`, `.gitignore` entry `web/e2e/screenshots/`. No application source was changed.
+
+## Final regression re-run after the T16 fix wave (2026-11-30, executed by the orchestrator)
+
+Scope of T16: Resources disclaimer (M-1), "(fictional)" kept in chart tooltips and tables (M-2), sticky banner and
+scrolling layout (U01), border-contrast tokens (U02/U03), ErrorBoundary (S-01), Settings data notice (S-04), and
+legible spend-chart axis on mobile (D-01).
+
+| Check | Command | Result |
+|---|---|---|
+| Lint, typecheck, unit/component tests, production build | `cd web && npm run check` | **PASS:** 18 files, **205/205** tests, build OK |
+| Browser smoke (Chromium, 1440×900 and 390×844) | `node e2e/smoke.mjs http://localhost:4173` against `npm run preview` | **PASS:** 76/76 |
+| Guardrail wording scan of rendered pages | `node e2e/guardrail-scan.mjs` | **PASS:** 59 pages, 0 findings |
+| Security hooks (tampered storage, XSS, hostile URLs) | `node e2e/sec-hooks.mjs` | **PASS:** all |
+| Secret scan | `bash scripts/secret-scan.sh` | **PASS** |
+| M-1 / M-2 verification | grep of ResourcesPage.tsx and analytics components | **PASS:** matches the exact fixes in the domain review |
+
+D-01 (axis label overlap) was fixed by compact, angled month labels. It was verified only by the passing smoke run;
+no screenshot comparison was done. D-02 (no card view under 600 px) and D-03 (single 893 kB chunk) remain open as
+Low and are accepted for v1.
+
+Still **not executed** (unchanged): real Netlify deploy and header verification, Firefox/Safari, screen reader,
+automated axe/contrast tooling, and low-end device performance.
+
+**Final recommendation: GO for v1 (educational prototype).**

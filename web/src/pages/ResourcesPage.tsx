@@ -1,3 +1,4 @@
+import { DISCLAIMER_TEXT } from '../domain/labels';
 import type { ReactNode } from 'react';
 import { ExternalLink } from '../components/ExternalLink';
 import { PageHeader } from '../components/PageHeader';
@@ -88,8 +89,7 @@ export default function ResourcesPage() {
     <>
       <PageHeader title="Resources" description="Documentation, research sources and project links used to build AeroTrack." />
       <p className="muted resources-intro">
-        AeroTrack is an educational prototype with synthetic data only. It is not a certified aviation maintenance or
-        airworthiness system. Regulatory sources below are for study; confirm requirements with the authority.
+        {DISCLAIMER_TEXT} Regulatory sources below are for study; confirm requirements with the authority.
       </p>
       <Section id="res-libraries" title="Libraries" items={LIBRARIES} />
       <Section id="res-sources" title="Research sources" items={SOURCES} />

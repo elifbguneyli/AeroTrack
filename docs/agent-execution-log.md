@@ -63,9 +63,9 @@ parallel; a task waited only for the deliverables named in its "Depends on" colu
 | T14 | 5 | Zara | All build tasks | `docs/security-review.md` | Done — release approved (no Critical/High) |
 | T15a | 5 | Harald | All build tasks | `docs/reviews/domain/v1-built-ui-review.md` | Done — veto on 2 MUST items, cleared after T16 |
 | T15b | 5 | Leila | All build tasks | `docs/reviews/design/v1-ux-review.md` | Done |
-| T16a | 6 | Nina | T13–T15 | Resources disclaimer (M-1), sticky banner/layout (U01), border contrast (U02/U03), ErrorBoundary (S-01), Settings data notice (S-04) | See final status |
-| T16b | 6 | Ingrid | T13–T15 | "(fictional)" kept in chart tooltips and tables (M-2), legible spend axis on mobile (D-01) | See final status |
-| T18 | 6 | Maya | T16 | Final lint/typecheck/test/build/e2e, this log, commit and push to `main` | See final status |
+| T16a | 6 | Nina | T13–T15 | Resources disclaimer (M-1), sticky banner/layout (U01), border contrast (U02/U03), ErrorBoundary (S-01), Settings data notice (S-04) | Done: whole-project check passes (205 tests) |
+| T16b | 6 | Ingrid | T13–T15 | "(fictional)" kept in chart tooltips and tables (M-2), legible spend axis on mobile (D-01) | Done |
+| T18 | 6 | Maya | T16 | Final lint/typecheck/test/build/e2e, this log, commit and push to `main` | Done: check 205/205, e2e 76/76, guardrail 0 findings, sec-hooks pass, secret scan pass; Harald's M-1/M-2 verified (veto cleared) |
 
 ## Dependency graph
 

@@ -34,8 +34,21 @@ export function AppShell({ alertCount, alertHasHigh }: AppShellProps) {
       return;
     }
     setDrawerOpen(false);
+    document.querySelector<HTMLElement>('.content-col')?.scrollTo?.(0, 0);
     document.querySelector<HTMLElement>('main h1')?.focus();
   }, [location.pathname]);
+
+  // Publish the banner height so the mobile drawer starts below it (banner stays visible).
+  useEffect(() => {
+    const banner = document.querySelector<HTMLElement>('.disclaimer-banner');
+    if (!banner) return;
+    const set = () => document.documentElement.style.setProperty('--banner-h', `${banner.offsetHeight}px`);
+    set();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(set);
+    ro.observe(banner);
+    return () => ro.disconnect();
+  }, []);
 
   // Close the drawer if the viewport grows past the mobile breakpoint.
   useEffect(() => {

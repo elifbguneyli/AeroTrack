@@ -58,7 +58,7 @@ export default function SettingsPage() {
       </section>
       <section className="card section" aria-labelledby="set-data">
         <h2 id="set-data">Demo data</h2>
-        <p>All records are synthetic. They are stored only in this browser (local storage); nothing is sent to a server, and clearing browser data removes them.</p>
+        <p>All records are synthetic. They are stored only in this browser (local storage); nothing is sent to a server, and clearing browser data removes them. Data is stored unencrypted in this browser and can be changed by anyone using it; there are no accounts or approvals.</p>
         <div className="action-row">
           <button type="button" className="btn" onClick={exportData}>Export data as JSON</button>
           <button type="button" className="btn btn-danger-outline" onClick={() => setConfirming(true)}>Reset demo data</button>

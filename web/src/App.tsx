@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/AppShell';
 import { ToastProvider } from './components/ToastProvider';
 import { useAlerts } from './hooks';
@@ -21,6 +22,7 @@ export default function App() {
   return (
     <ThemeProvider>
       <ToastProvider>
+        <ErrorBoundary>
         <Routes>
           <Route element={<AppShell alertCount={alerts.length} alertHasHigh={alertHasHigh} />}>
             <Route index element={<DashboardPage />} />
@@ -35,6 +37,7 @@ export default function App() {
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
+        </ErrorBoundary>
       </ToastProvider>
     </ThemeProvider>
   );
