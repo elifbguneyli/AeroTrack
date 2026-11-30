@@ -43,9 +43,9 @@ describe('counts', () => {
     const db = { purchaseOrders: [po({ id: '1' }), po({ id: '2', status: 'CANCELLED' }), po({ id: '3', status: 'SHIPPED' })] };
     expect(totalPurchaseOrders(db)).toEqual({ total: 3, excludingCancelled: 2 });
   });
-  it('open ROs: Draft..Completed only', () => {
+  it('open ROs: sent to vendor through Completed; Draft excluded', () => {
     const statuses = ['DRAFT', 'IN_REPAIR', 'COMPLETED', 'RETURNED', 'RETURNED_AS_IS', 'BER', 'SCRAPPED', 'CANCELLED'] as const;
-    expect(openRepairOrders({ repairOrders: statuses.map((s, i) => ro({ id: `r${i}`, status: s })) })).toBe(3);
+    expect(openRepairOrders({ repairOrders: statuses.map((s, i) => ro({ id: `r${i}`, status: s })) })).toBe(2);
   });
 });
 

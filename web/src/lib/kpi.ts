@@ -25,7 +25,7 @@ export type KpiData = Db<'suppliers' | 'purchaseOrders' | 'repairOrders' | 'ship
 export const TOTAL_POS_DEFINITION =
   'Count of all purchase orders in every status. The sub-line shows the count excluding Cancelled. Formula: count(PO).';
 export const OPEN_ROS_DEFINITION =
-  'Repair orders still in progress: Draft through Repair completed (vendor-reported). Excludes Received back, Returned as-is, BER, Scrapped and Cancelled. Formula: count(RO where status is open).';
+  'Repair orders sent to the vendor and not yet received back: Sent to vendor through Repair completed (vendor-reported). Excludes Draft (not yet sent), Received back, Returned as-is, BER, Scrapped and Cancelled. Formula: count(RO where status is open and not Draft).';
 export const OVERDUE_DEFINITION =
   'POs awaiting delivery (Submitted, Acknowledged, Shipped) with promised date before today, plus shipments past their expected delivery date that are not Delivered/Cancelled and not linked to a PO already counted (ADR-0004 D10).';
 export const SPEND_DEFINITION =
@@ -55,7 +55,7 @@ export function totalPurchaseOrders(db: Db<'purchaseOrders'>): { total: number; 
 }
 
 export function openRepairOrders(db: Db<'repairOrders'>): number {
-  return db.repairOrders.filter(isRoOpen).length;
+  return db.repairOrders.filter((r) => r.status !== 'DRAFT' && isRoOpen(r)).length;
 }
 
 export interface OverdueDeliveries {

@@ -5,7 +5,7 @@ Owner: Ingrid. Code: `web/src/lib/kpi.ts` (pure functions, `today` passed in; te
 | KPI | Definition and formula | Source fields | Seed value (today 2026-11-30) |
 |---|---|---|---|
 | Total POs | count(PO), all statuses; sub-line excludes Cancelled | `purchaseOrders.status` | 29 (28 excl. cancelled) |
-| Open ROs | count(RO with status DRAFT..COMPLETED) (`isRoOpen`) | `repairOrders.status` | 10 |
+| Open ROs | count(RO with status SENT_TO_VENDOR..COMPLETED); excludes DRAFT (not yet sent) and RETURNED/terminal (`isRoOpen` minus DRAFT, Kenji R13) | `repairOrders.status` | 9 |
 | Overdue deliveries (D10) | overdue POs (SUBMITTED/ACKNOWLEDGED/SHIPPED, promised < today) + overdue shipments not linked to an overdue PO; breakdown `{pos, shipments}` | `promisedDeliveryDate`, `expectedDeliveryDate`, `purchaseOrderId`, status | 6 (4 POs + 2 shipments) |
 | Procurement spend (D3) | sum(`poTotal` = lines + shipping) for SUBMITTED..CLOSED, USD. Monthly series: last 12 months by `orderDate` | `lines`, `shippingCost`, `orderDate`, status | 470,757.12 USD |
 | Avg repair TAT (D6, D11) | mean(returnedDate - sentDate), calendar days, RETURNED ROs, 1 decimal; also by item type | `sentDate`, `returnedDate`, `itemType` | 35.4 d (7 ROs); engine 108.0 (1), component 23.3 (6) |
