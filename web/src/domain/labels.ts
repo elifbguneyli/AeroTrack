@@ -59,6 +59,7 @@ export const CHECKLIST_INCOMPLETE_LABEL = 'Compliance references missing';
 export const EXPORT_CLASSIFICATION_FIELD_LABEL = 'Export classification (user-entered, informational)';
 /** FD-8 */
 export const SYN_PART_NUMBER_MESSAGE = 'Use a synthetic part number starting with SYN- (synthetic data only).';
+export const SYN_EMAIL_MESSAGE = 'Use a synthetic email address at example.com or example.org (synthetic data only).';
 export const SYNTHETIC_VALUE_HELPER = 'Synthetic values only, e.g. SYN-HP-1187';
 /** Hint beside every customs / export / DG / HS field. */
 export const VERIFICATION_HINT = '[NEEDS PROFESSIONAL VERIFICATION]';

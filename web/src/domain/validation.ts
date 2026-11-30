@@ -6,6 +6,7 @@ import { isIsoDate, isIsoDateTime } from './dates';
 import {
   CONDITION_NOT_STOCKABLE_MESSAGE,
   DOCUMENTS_MISSING_KEEP_QUARANTINE,
+  SYN_EMAIL_MESSAGE,
   SYN_PART_NUMBER_MESSAGE,
 } from './labels';
 import { STOCKABLE_CONDITIONS, partDocumentStatus, pnKey, round2 } from './rules';
@@ -161,6 +162,8 @@ export function validateSupplier(s: Partial<Supplier> | Rec, ctx: ValidationCont
   if (!present(v.contactEmail)) e.add('contactEmail', 'Contact email is required');
   else if (!isStr(v.contactEmail) || !EMAIL_RE.test(v.contactEmail.trim()) || v.contactEmail.length > 120) {
     e.add('contactEmail', 'Enter a valid email address (synthetic: example.com)');
+  } else if (!/@example\.(com|org)$/i.test(v.contactEmail.trim())) {
+    e.add('contactEmail', SYN_EMAIL_MESSAGE);
   }
   text(e, 'contactPhone', v.contactPhone, { max: 40, label: 'Phone' });
   text(e, 'certifications', v.certifications, { max: 2000, label: 'Certifications' });

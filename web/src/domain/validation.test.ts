@@ -7,7 +7,7 @@ import {
   validateSparePart,
   validateSupplier,
 } from './validation';
-import { SYN_PART_NUMBER_MESSAGE, DOCUMENTS_MISSING_KEEP_QUARANTINE } from './labels';
+import { SYN_EMAIL_MESSAGE, SYN_PART_NUMBER_MESSAGE, DOCUMENTS_MISSING_KEEP_QUARANTINE } from './labels';
 import { part, po, ro, shipment, supplier, TODAY } from './fixtures.test-util';
 
 const ctx = { today: TODAY };
@@ -18,9 +18,11 @@ describe('supplier validation', () => {
     const e = validateSupplier({ number: 'S1', name: 'A', type: 'X', approvalStatus: 'Y', country: 'Germany', contactName: '', contactEmail: 'nope', qualityRating: 6, contractedTatDays: 0 } as never, ctx);
     expect(Object.keys(e).sort()).toEqual(['approvalStatus', 'contactEmail', 'contactName', 'contractedTatDays', 'country', 'name', 'number', 'qualityRating', 'type']);
   });
-  it('requires the (fictional) suffix and checks email format only (domain not enforced)', () => {
+  it('requires the (fictional) suffix and synthetic email domains (FD-8)', () => {
     expect(validateSupplier(supplier({ name: 'Real Looking Aero GmbH' }), ctx)).toHaveProperty('name');
-    expect(validateSupplier(supplier({ contactEmail: 'a@other.test' }), ctx)).toEqual({});
+    expect(validateSupplier(supplier({ contactEmail: 'a@other.test' }), ctx).contactEmail).toBe(SYN_EMAIL_MESSAGE);
+    expect(validateSupplier(supplier({ contactEmail: 'a@example.com.evil.test' }), ctx).contactEmail).toBe(SYN_EMAIL_MESSAGE);
+    expect(validateSupplier(supplier({ contactEmail: 'A@EXAMPLE.ORG' }), ctx)).toEqual({});
   });
   it('quality rating is optional; names and numbers are unique', () => {
     expect(validateSupplier(supplier({ qualityRating: undefined }), ctx)).toEqual({});
