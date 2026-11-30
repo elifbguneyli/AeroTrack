@@ -6,3 +6,4 @@ web/coverage
 .env.*
 !.env.example
 .DS_Store
+web/e2e/screenshots/

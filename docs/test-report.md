@@ -1,0 +1,189 @@
+# AeroTrack v1 — Test Report
+
+Author: Rafael (QA) · Date: 2026-11-30 · Build under test: commit `be1faa6` (working tree + untracked `web/e2e/`)
+AeroTrack is an educational prototype. All data is synthetic. This report separates **EXECUTED** from **NOT EXECUTED** tests.
+
+## 1. Summary and recommendation
+
+| Area | Result |
+|---|---|
+| Lint / typecheck / build | PASS (0 warnings, 0 errors; build OK with a chunk-size warning) |
+| Unit + component tests (Vitest) | PASS 204 / 204 (17 files) |
+| Coverage (v8) | 88.69 % statements, 83.86 % branches, 81.86 % functions, 92.70 % lines |
+| Browser e2e (Chromium, desktop 1440x900 + mobile 390x844) | PASS 76 / 76 checks (38 per viewport) |
+| Guardrail rendered-text scan (59 pages) | PASS, 0 findings |
+| SEC test hooks (tampered storage, XSS, hostile URLs) | PASS 10 / 10 |
+| Defects | 0 Critical, 0 High, 0 Medium, 3 Low, 1 Info |
+
+**Recommendation: GO for the educational-prototype demo (Netlify deploy), conditional on:** (a) Zara and Harald reports having no blocking findings (their reviews ran in parallel and are not assessed here), and (b) the post-deploy header check in section 5 being performed once on the real Netlify URL. No defect found blocks acceptance. The three Low defects should be fixed in T16 if time allows.
+
+## 2. Environment
+
+| Item | Value |
+|---|---|
+| OS / Node / npm | Linux 6.18, Node v22.23.5, npm 10.9.9 |
+| App | React 19.3.1, Vite 8.4.0, TypeScript 6.0.3, Recharts 3.11.3, react-router-dom 7.18.7 |
+| Test tools | Vitest 5.1.2 + jsdom 31.0.1 + Testing Library; Playwright 1.63.0 with preinstalled Chromium (headless) |
+| Target | `npm run build` then `npm run preview -- --port 4173` (Vite preview, **not** Netlify) |
+| System date | 2026-11-30, equal to the reference "today" of the KPI catalogue, so exact seed KPI values were asserted |
+
+## 3. EXECUTED tests
+
+### 3.1 Static checks and unit/component tests (run in `web/`)
+
+| Command | Result |
+|---|---|
+| `npm ci` | OK, 0 vulnerabilities reported |
+| `npm run lint` (`eslint . --max-warnings=0`, includes jsx-a11y; re-run after adding `e2e/`) | PASS, no output |
+| `npm run typecheck` (`tsc -b`) | PASS |
+| `npm test` | PASS: 17 files, 204 tests, 0 failed, 0 skipped (about 7 s) |
+| `npm run test:coverage` | Stmts 88.69 % (2612/2945), Branch 83.86 % (2068/2466), Funcs 81.86 % (686/838), Lines 92.70 % (2197/2370) |
+| `npm run build` | PASS, 2856 modules; `dist/assets/index-*.js` 893.41 kB (262.59 kB gzip), CSS 22.65 kB. Warning: chunk > 500 kB (see D-03) |
+
+Coverage gaps (files < 70 % statements): `main.tsx` 0 % (entry), `Tabs.tsx` 22.7 %, `ChartCard.tsx` 62.5 %, `SuppliersPage.tsx` 53.4 %, `WorkflowActions.tsx` 66.7 %. Workflow dialogs are only exercised for one event per module in unit tests; the e2e run adds RO "Send to vendor".
+
+Test files by area: domain rules 22, validation 25, workflows 28, alerts 9, KPI 23 (docs/11 RO-26-0127: shop TAT 23 d, excl. delay 18 d, total 36 d asserted), seed 11 (includes forbidden-wording and synthetic-identifier scan), store 21, module pages 15, dashboard 4, resources 3, app shell 8, data table 9, dialogs/forms/toasts/hooks/external-link 12, supplier performance 2.
+
+### 3.2 Browser end-to-end (`web/e2e/smoke.mjs`, run: `node e2e/smoke.mjs`)
+
+Each viewport uses a fresh browser context (clean localStorage). Result: **76 PASS / 0 FAIL** (38 checks x 2 viewports). Checks (same on desktop and mobile unless stated):
+
+| # | Check | Desktop | Mobile |
+|---|---|---|---|
+| 1-10 | Routes `/ /procurement /parts /repairs /logistics /suppliers /alerts /resources /settings /no-such-route` load; banner text exactly equals the FD-1 text and is visible; 0 console errors / page errors | PASS (10) | PASS (10) |
+| 11 | Unknown route shows "Page not found" page, not blank | PASS | PASS |
+| 12 | Navigation: desktop sidebar visible and navigates; mobile sidebar hidden, hamburger opens drawer, link navigates and drawer closes | PASS | PASS |
+| 13 | Mobile drawer closes with Escape (desktop n/a, counted as pass) | n/a | PASS |
+| 14 | No horizontal page overflow on dashboard | PASS (0 px) | PASS (0 px) |
+| 15 | Six KPI tiles with exact seed values: Total POs 29, Open ROs 9, Overdue deliveries 6 (4 POs + 2 shipments), Procurement spend 470,757 USD (shown rounded; catalogue 470,757.12), Avg repair TAT 35.4 days, Supplier OTD 85 % (11 of 13) | PASS | PASS |
+| 16 | 3 Recharts charts render, 5 top alerts listed | PASS | PASS |
+| 17 | Chart tooltip appears on hover | PASS | PASS |
+| 18 | KPI definition button reveals definition | PASS | PASS |
+| 19 | PO create via UI (form total 201.00), reload, still present (PO-26-0319), search finds exactly 1 row | PASS | PASS |
+| 20 | PO status filter Draft narrows 10 to 4 rows; Clear filters restores 10 | PASS | PASS |
+| 21 | PO edit (notes, unit price 150 x qty 2 = 300.00) persists after reload | PASS | PASS |
+| 22 | PO delete shows confirm with hard-delete notice, removes record, still gone after reload | PASS | PASS |
+| 23 | Negative: empty PO form save shows 3 field errors, dialog stays open | PASS | PASS |
+| 24 | Negative: non-SYN part number rejected with synthetic-data message (FD-8) | PASS | PASS |
+| 25 | Spare part: status "In stock" without document rejected "Documents missing — keep in Quarantine" (V1-BR-47); Quarantine + reason saves, "Documents missing" badge, persists after reload, deleted | PASS | PASS |
+| 26 | RO workflow: Draft RO-26-0007 "Send to vendor" with confirm dialog; status persists after reload; dashboard Open ROs 9 to 10 | PASS | PASS |
+| 27 | Alerts page shows overdue, delayed-repair and upcoming-delivery alerts | PASS | PASS |
+| 28 | Logistics shows customs status and `000-SYN` tracking numbers | PASS | PASS |
+| 29 | Suppliers Performance tab renders score/grade | PASS | PASS |
+| 30 | Theme Light, Dark via top-bar menu: `data-theme` set and persists after reload; System follows OS `prefers-color-scheme` (light then dark), stored preference `system` persists | PASS | PASS |
+| 31 | Settings theme radios work | PASS | PASS |
+| 32 | Resources: GitHub repo, assignment guide URL, library docs (react.dev, vite.dev, recharts, vitest, netlify) present; 34 external links all `target=_blank` with `rel` containing `noopener noreferrer` | PASS | PASS |
+| 33 | Resources linked from sidebar nav and footer; footer GitHub link has rel | PASS | PASS |
+| 34 | Settings export downloads `aerotrack-export-2026-11-30.json` (141,742 bytes, valid JSON, SYN- data, only example.com/org emails) | PASS | PASS |
+| 35 | Reset demo data: created PO removed, Total POs 30 to 29, Open ROs 9 | PASS | PASS |
+| 36 | Keyboard: skip link is first Tab stop; Tab reaches primary nav (mobile: hamburger); modal traps focus over 40 Tabs; Escape closes it and returns focus to the trigger | PASS | PASS |
+| 37 | Corrupted `aerotrack:db` (`{not json`) recovers to seed (29 POs), notice shown, 0 console errors | PASS | PASS |
+| 38 | Session-wide console error check (covered by checks 1-10) | PASS | PASS |
+
+Test-script notes (not app defects): during script development, 9 checks failed because of wrong selectors or expectations (spend shown rounded; RO action opens a confirm dialog; the drawer animates; In stock without documents is correctly rejected by V1-BR-47). The expectations were corrected to match the specification; no assertion was relaxed to hide an app behaviour.
+
+Screenshots (git-ignored, `web/e2e/screenshots/`, deviceScaleFactor 1, 15 files): `desktop-1440x900-{dashboard,dashboard-after-ro,dark-dashboard,alerts,po-form,resources}.png`, `mobile-390x844-{dashboard,dashboard-after-ro,dark-dashboard,drawer-open,alerts,po-form,procurement,resources,spend-chart}.png`.
+
+### 3.3 Guardrail checks (EXECUTED)
+
+| Check | Method | Result |
+|---|---|---|
+| Forbidden wording, source | grep (case-insensitive) over `web/src` excluding tests: `airworthy, serviceable for flight, return to service, eligible for installation, conforming, release issued, released by vendor, export approved, cleared for export, dg compliant, approved for return, certified` | PASS: only hits are the `FORBIDDEN_WORDING` list itself and the allowed disclaimer ("not a certified ... airworthiness system") |
+| Forbidden wording, `dist/` | same grep on built JS/HTML | PASS: only the disclaimer text |
+| Forbidden wording, rendered | `web/e2e/guardrail-scan.mjs`: 59 pages (9 routes plus up to 40 record detail pages per module), banner text removed before scanning | PASS, 0 findings |
+| Banner exact text and present on every route | e2e checks 1-10 plus scan of 59 pages | PASS |
+| Synthetic data | seed has 35 `SYN-` lines, registrations `XX-SYN03/07/11`, 11 "(fictional)" companies, all emails `@example.com`; export and rendered pages contain no non-example emails; FD-8 UI rejects non-SYN part numbers | PASS |
+| Secrets | grep for key/secret/token/password patterns in `src`, `index.html`, `public`, `netlify.toml`; no `.env*` files | PASS (no matches except CSS comments) |
+| No placeholder or dead buttons | every route and each primary action was exercised in e2e; Settings has no import (stated on page) | PASS (see section 6 limitation on exhaustive coverage) |
+
+### 3.4 SEC test hooks (`web/e2e/sec-hooks.mjs`, threat model T1, T2, T4, T5): 10 / 10 PASS
+
+Tampered `aerotrack:db` (supplier `name` is an object, `unitPrice: "abc"`, unknown enum, `schemaVersion: 999`, `__proto__` key, literal `null`) all recover without crash (6 KPI tiles, 0 page errors, notice shown); `Object.prototype` not polluted; stored XSS in note and description renders as text (no `<img>` in main, no dialog); `?q=` payload not executed; hostile query params do not crash or execute.
+
+### 3.5 Accessibility (manual keyboard via Playwright; axe not run)
+
+axe-core is not in `node_modules` and no install was permitted, so **no automated axe/contrast run was executed**. Keyboard checks (check 36) passed. ESLint jsx-a11y passed. Contrast of the dark theme was only inspected visually in screenshots.
+
+## 4. Requirement traceability
+
+Evidence: UT = Vitest file, E2E = `smoke.mjs` check number, GR = guardrail run, SEC = `sec-hooks.mjs`.
+
+| # | Original requirement | Evidence | Result |
+|---|---|---|---|
+| 1a | Dashboard: total purchase orders | UT kpi/Dashboard; E2E 15 (29) | PASS |
+| 1b | Open repair orders | UT; E2E 15 (9), E2E 26 (9 to 10) | PASS |
+| 1c | Overdue deliveries | UT; E2E 15 (6 = 4 PO + 2 shipments) | PASS |
+| 1d | Procurement spending | UT; E2E 15 (470,757 USD, display rounded) | PASS (see D-04) |
+| 1e | Average repair turnaround time | UT docs/11 values; E2E 15 (35.4 d, 7 ROs) | PASS |
+| 1f | Supplier on-time delivery performance | UT; E2E 15 (85 %, 11/13) | PASS |
+| 1g | KPIs computed from data, interactive charts | E2E 16, 17, 18, 26, 35 (KPI changes with data) | PASS |
+| 2a | PO create, view, edit, delete | E2E 19, 21, 22 (persist after reload) | PASS |
+| 2b | PO search and filter | E2E 19 (search), 20 (status filter); other filters (priority, supplier, overdue) UT ModulePages only | PASS |
+| 3 | Spare parts: P/N, S/N, description, quantity, condition, documentation refs | E2E 25 (form fields, docs badge), UT ModulePages/validation | PASS (document sub-list add/remove only in UT) |
+| 4 | Repairs: engine/component ROs, vendor, estimated cost, expected completion, status | E2E 26; UT workflows; seed has engine and component ROs | PASS |
+| 5 | Logistics: inbound/outbound, customs status, tracking, delivery dates | E2E 28; UT ModulePages (create, transitions) | PASS (create via UI not in e2e) |
+| 6 | Suppliers + performance evaluation | E2E 29; UT SupplierPerformancePanel, kpi | PASS |
+| 7 | Alerts: overdue orders, delayed repairs, upcoming deliveries | E2E 27; UT alerts (9) | PASS |
+| 8 | Resources linked from nav and footer; repo, assignment guide, library docs, research sources | E2E 32, 33 | PASS |
+| D1 | Clean sidebar | E2E 12; screenshots | PASS |
+| D2 | Responsive desktop and mobile | E2E 12, 14 at 1440 and 390; screenshots | PASS (tables scroll horizontally on mobile, known gap; D-02) |
+| D3 | Light / dark / system theme | E2E 30, 31 | PASS |
+| D4 | Searchable and filterable tables | E2E 19, 20; UT DataTable | PASS |
+| D5 | Status indicators | Screenshots, UT StatusBadge usage | PASS (visual only) |
+| D6 | Interactive charts | E2E 16, 17 (tooltip, "View data table") | PASS (see D-02 label overlap) |
+| D7 | Accessible colours | Not measured (no axe/contrast tool) | NOT TESTED |
+| D8 | English UI | Inspection of all routes | PASS |
+| D9 | Educational-prototype disclaimer | E2E 1-10, GR scan | PASS |
+| T1 | React, Netlify-compatible | Build PASS; `netlify.toml` reviewed (SPA redirect, headers); deep-link `/repairs` returned 200 on preview | PASS for build; real Netlify deploy NOT TESTED |
+| T2 | Create/edit/delete persist across refresh | E2E 19, 21, 22, 25, 26, 37 | PASS |
+| T3 | KPIs computed from data | UT kpi; E2E 15, 26, 35 | PASS |
+| T4 | No placeholder buttons / dead features | All routes exercised, no dead control found | PASS (sampled, not exhaustive) |
+| T5 | No secrets / API keys | GR secret grep; no `.env`; no `VITE_*` | PASS |
+| T6 | Supabase evaluated, MVP reliable | ADR-0002 reviewed only | NOT TESTED (documentation) |
+| B | Business rules: V1-BR-01/10/30 (status only via actions), V1-BR-20 (supplier block), V1-BR-47 (document/stock rule) | UT workflows/rules/store (table-driven); E2E 25, 26 | PASS (V1-BR-20 UI only in UT) |
+| S | Security hooks T1, T2, T4, T5 | SEC 10/10; unit `ExternalLink` test | PASS; T9/T10 headers NOT TESTED |
+
+## 5. NOT EXECUTED tests
+
+| Test | Reason | Risk if skipped |
+|---|---|---|
+| Real Netlify deploy and response-header verification (CSP, HSTS, X-Frame-Options, SPA redirect, cache headers from `netlify.toml`) | Deployment is out of scope for T13 (no deploy allowed); Vite preview does not apply `netlify.toml` headers. A strict CSP (`script-src 'self'`) could in principle block something at runtime; this was therefore not observed | Medium: perform once after deploy with `curl -I` and a console check |
+| Firefox and Safari/WebKit | Only Chromium is preinstalled; no browser install allowed | Low-Medium (CSS differences, `date` input rendering) |
+| Screen reader (NVDA, VoiceOver) | No assistive technology in the sandbox | Medium for WCAG claims |
+| Automated axe / WCAG contrast run | axe not installed, installs not allowed | Medium; contrast of status colours unverified |
+| Performance on low-end devices, Lighthouse | Not available; the 893 kB bundle (263 kB gzip) is the main factor | Low-Medium |
+| localStorage quota exceeded (about 5 MB) | Hard to drive reliably; threat model T3 | Low (self-only) |
+| Real touch input and orientation change; viewports between 391 and 1439 px | Only two viewports required and run | Low |
+| Multi-tab concurrent editing of localStorage | Not specified for v1 | Low |
+| Exhaustive workflow events per entity in the browser (PO, shipment events, RO quote/BER/complete) | Covered by table-driven unit tests, only RO `send` run in the browser | Low |
+| Date-dependent seed behaviour on days other than 2026-11-30 | System clock fixed; seed dates are relative to the run date, exact values asserted only when date equals 2026-11-30 | Low |
+| Visual regression baselines | No baseline set | Low |
+
+## 6. Defects
+
+| ID | Severity | Title | Steps | Expected | Actual | Requirement |
+|---|---|---|---|---|---|---|
+| D-01 | Low | Monthly procurement spend chart x-axis labels overlap | Open `/` at 390x844 (also tight at 1440x900), look at "Monthly procurement spend" (12 monthly labels) | Readable month labels (rotated, thinned or abbreviated) | Labels run together ("Dec 25Jan 26Feb 26..."), illegible on mobile; the "View data table" alternative exists | D2, D6 (readable charts, responsive) |
+| D-02 | Low | No card view for tables below 600 px | Open `/procurement` at 390x844 | Usable table on mobile | Table scrolls horizontally; only PO number and part of Supplier visible without scrolling. Already a known gap in the T11b hand-off | D2 (responsive) |
+| D-03 | Low | Single 893 kB JavaScript chunk | `npm run build` | No chunk-size warning, or code-split routes | Vite warns chunks > 500 kB; no route-level lazy loading | T1 (quality), performance |
+| D-04 | Info | Procurement spend tile rounds to whole USD | Open `/`; tile shows "470,757 USD" | Catalogue value is 470,757.12 USD | Display rounds to 0 decimals (intended in `fmtMoney`). Value is correct; the catalogue and the tile format differ. Decide: update catalogue wording or show cents | 1d |
+
+No defect was found for forbidden wording, banner, synthetic data, persistence, CRUD, KPI values, theme, links or security hooks.
+
+## 7. Known limitations (accepted, not defects)
+
+- Educational prototype: localStorage only, single user, no authentication, no import, hard delete (stated in the confirm dialog). Data is lost if browser data is cleared.
+- Seed dates are relative to the current date; KPI values equal the catalogue only on 2026-11-30.
+- AL-10 (supplier suspended with open orders) is deliberately not implemented (documented in the requirements).
+- No automated accessibility (axe) or contrast verification was possible (section 3.5).
+- `web/e2e/` scripts are manual (not wired into `npm test` or CI). Suggested for Owen: add `npm run e2e` that builds, starts preview and runs `node e2e/smoke.mjs`, `guardrail-scan.mjs`, `sec-hooks.mjs`.
+
+## 8. How to reproduce
+
+```
+cd web && npm ci && npm run lint && npm run typecheck && npm test && npm run test:coverage && npm run build
+npm run preview -- --port 4173 &          # then, in another shell:
+node e2e/smoke.mjs && node e2e/guardrail-scan.mjs && node e2e/sec-hooks.mjs
+```
+
+Files added by QA: `web/e2e/smoke.mjs`, `web/e2e/guardrail-scan.mjs`, `web/e2e/sec-hooks.mjs`, `.gitignore` entry `web/e2e/screenshots/`. No application source was changed.
