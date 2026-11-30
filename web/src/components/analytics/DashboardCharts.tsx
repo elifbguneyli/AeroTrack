@@ -25,7 +25,7 @@ export function SpendChart({ series }: { series: MonthlySpend[] }) {
       <ResponsiveContainer width="100%" height={240}>
         <BarChart data={data} margin={{ top: 16, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="var(--chart-grid)" vertical={false} />
-          <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'var(--border-strong)' }} interval={0} fontSize={11} />
+          <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: 'var(--border-strong)' }} interval="preserveStartEnd" minTickGap={8} angle={-40} textAnchor="end" height={48} fontSize={11} />
           <YAxis tickLine={false} axisLine={false} width={56} tickFormatter={(v: number) => (v >= 1000 ? `${Math.round(v / 1000)}k` : String(v))} />
           <Tooltip cursor={{ fill: 'var(--surface-2)' }} content={<ChartTooltip unit="USD" definition={SPEND_DEFINITION} />} />
           <Bar dataKey="spend" fill="var(--chart-1)" isAnimationActive={false} radius={[3, 3, 0, 0]} />
@@ -53,7 +53,7 @@ export function RoStatusChart({ rows }: { rows: Array<{ status: RoStatus; count:
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 32, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="var(--chart-grid)" horizontal={false} />
           <XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="label" width={170} tickLine={false} axisLine={false} fontSize={11} />
+          <YAxis type="category" dataKey="label" width={170} tickLine={false} axisLine={false} fontSize={11} tickFormatter={shortName} />
           <Tooltip cursor={{ fill: 'var(--surface-2)' }} content={<ChartTooltip unit="repair orders" />} />
           <Bar dataKey="count" fill="var(--chart-1)" isAnimationActive={false} radius={[0, 3, 3, 0]}>
             <LabelList dataKey="count" position="right" fill="var(--text)" fontSize={12} />
@@ -69,7 +69,7 @@ export type SupplierOtdRow = OnTimeDelivery & { supplierId: string; name: string
 export function OtdChart({ rows, target }: { rows: SupplierOtdRow[]; target?: number }) {
   const data = rows
     .filter((r) => r.percent !== null)
-    .map((r) => ({ label: shortName(r.name), percent: r.percent as number, delivered: r.delivered }))
+    .map((r) => ({ label: r.name, percent: r.percent as number, delivered: r.delivered }))
     .sort((a, b) => b.percent - a.percent || a.label.localeCompare(b.label));
   const below = target === undefined ? [] : data.filter((d) => d.percent < target);
   return (
@@ -96,7 +96,7 @@ export function OtdChart({ rows, target }: { rows: SupplierOtdRow[]; target?: nu
         <BarChart data={data} layout="vertical" margin={{ top: 4, right: 40, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="var(--chart-grid)" horizontal={false} />
           <XAxis type="number" domain={[0, 100]} tickFormatter={(v: number) => `${v}%`} tickLine={false} axisLine={false} />
-          <YAxis type="category" dataKey="label" width={170} tickLine={false} axisLine={false} fontSize={11} />
+          <YAxis type="category" dataKey="label" width={170} tickLine={false} axisLine={false} fontSize={11} tickFormatter={shortName} />
           <Tooltip cursor={{ fill: 'var(--surface-2)' }} content={<ChartTooltip unit="%" definition={OTD_DEFINITION} />} />
           {target !== undefined && <ReferenceLine x={target} stroke="var(--text-muted)" strokeDasharray="4 3" label={{ value: `Target ${target}%`, position: 'top', fill: 'var(--text-muted)', fontSize: 11 }} />}
           <Bar dataKey="percent" isAnimationActive={false} radius={[0, 3, 3, 0]} fill="var(--chart-1)">

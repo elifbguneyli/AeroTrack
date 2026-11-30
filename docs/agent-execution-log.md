@@ -1,0 +1,101 @@
+# Agent Execution Log — AeroTrack v1
+
+Date: 2026-11-30 · Coordinator: Maya (orchestrator) · Plan: [docs/plans/2026-11-30-v1-build.md](plans/2026-11-30-v1-build.md)
+
+This log records which agents **actually ran**, what each one delivered, and how the tasks depended on each other.
+Every agent below was invoked as a Claude Code subagent from `.claude/agents/`. Tasks in the same wave ran in
+parallel; a task waited only for the deliverables named in its "Depends on" column.
+
+## Participation summary
+
+| Agent | Name | Model | Participated | Tasks |
+|---|---|---|---|---|
+| orchestrator | Maya | opus | Yes | Planning, briefs, conflict resolution (ADR-0004, ADR-0005), integration checks, commits, this log |
+| product-manager | Priya | sonnet | Yes | T1, T1b |
+| business-analyst | Lucas | sonnet | Yes | T2, T2b |
+| software-architect | Viktor | opus | Yes | T3 |
+| data-modeler | Tomasz | opus | Yes | T4, T4b |
+| ux-ui-designer | Leila | sonnet | Yes | T5, T15b |
+| aviation-domain-expert | Harald | opus | Yes | T6, T15a (compliance veto exercised and cleared) |
+| procurement-specialist | Sofia | sonnet | Yes | T7a |
+| mro-specialist | Kenji | sonnet | Yes | T7b |
+| logistics-trade-specialist | Amara | sonnet | Yes | T7c |
+| security-reviewer | Zara | opus | Yes | T8, T14 |
+| devops-engineer | Owen | sonnet | Yes | T9, T17 |
+| backend-developer | Diego | sonnet | Yes | T10, T10c |
+| frontend-developer | Nina | sonnet | Yes | T11a, T11b, T16a |
+| analytics-dashboard-developer | Ingrid | sonnet | Yes | T12, T12b, T16b |
+| qa-tester | Rafael | sonnet | Yes | T13 (+ final re-run) |
+| knowledge-librarian | Pip | haiku | **No** | Not invoked for v1 (filing deferred; to keep token use low, as the user requested) |
+| meta-agent | Quinn | opus | **No** | Not needed; no capability gaps arose. The orchestrator made two small skill-text updates (banner wording) |
+
+16 of 18 agents participated.
+
+## Task log
+
+| Task | Wave | Agent | Depends on | Deliverables | Result |
+|---|---|---|---|---|---|
+| T0 | 0 | Maya | — | Pull `main`, validate team (18 agents / 25 skills / 18 knowledge folders: PASS), delivery plan | Done |
+| T1 | 1 | Priya | — | `docs/product-requirements.md` (V1-* IDs, KPI definitions, Gherkin, v2 backlog) | Done |
+| T2 | 1 | Lucas | — | `docs/requirements/workflows-and-business-rules.md` (PO/RO/shipment transition tables, V1-BR, V1-AL) | Done |
+| T3 | 1 | Viktor | — | `docs/software-architecture.md`, ADR-0001 stack, ADR-0002 persistence (Supabase evaluated and deferred), ADR-0003 Netlify | Done |
+| T4 | 1 | Tomasz | — | `docs/data-model.md` (entities, enums, storage, seed spec) | Done |
+| T5 | 1 | Leila | — | `docs/design/ui-design-spec.md` (tokens, shell, components, screens) | Done |
+| — | 1→2 | Maya | T1–T5 | ADR-0004: wave-1 conflict resolutions D1–D11 | Done |
+| T6 | 2 | Harald | T1, T2, T4, T5 | `docs/reviews/domain/v1-domain-review.md` (FD-1..FD-8 final wording) | Done |
+| T7a | 2 | Sofia | T1, T2, T4, T5 | `docs/reviews/domain/v1-procurement-review.md` | Done |
+| T7b | 2 | Kenji | T1, T2, T4, T5 | `docs/reviews/domain/v1-repair-review.md` | Done |
+| T7c | 2 | Amara | T1, T2, T4, T5 | `docs/reviews/domain/v1-logistics-review.md` | Done |
+| T8 | 2 | Zara | T3 | `docs/security/threat-model.md` (SEC-01..SEC-20) | Done |
+| T9 | 2 | Owen | T3 | `web/` scaffold (Vite + React + TS), `netlify.toml`, CI workflow | Done |
+| T10 | 3 | Diego | T2–T4, T9; reviews forwarded mid-task | `web/src/domain`, `web/src/data`, `web/src/hooks`, 160 tests, `docs/handoffs/T10-data-layer-api.md` | Done |
+| T11a | 3 | Nina | T3, T5, T9 (parallel with T10) | Shell, theme, design tokens, shared components, Resources page | Done |
+| T12 | 4 | Ingrid | T10, T11a | `lib/kpi.ts`, Dashboard, supplier performance panel, `docs/analytics/kpi-catalogue.md` | Done (resumed after a usage-limit interruption) |
+| T11b | 4 | Nina | T10, T11a (parallel with T12) | Procurement, Spare Parts, Repairs, Logistics, Suppliers, Alerts, Settings pages | Done (resumed after a usage-limit interruption) |
+| T4b | 4 | Tomasz | T10 | Data model aligned with implementation | Done (resumed after a usage-limit interruption) |
+| T2b | 4 | Lucas | T10 | Workflows doc aligned with implementation | Done |
+| T1b | 4 | Priya | Reviews, T10 | PRD aligned with ADR-0004 and reviews | Done |
+| T17 | 4 | Owen | T9, T8 | `netlify.toml` headers per threat model, CI secret scan, README deployment guide, runbook | Done |
+| — | 4 | Maya | T4b | ADR-0005: review items deliberately deferred | Done |
+| T10c | 4 | Diego | T4b finding | Synthetic email-domain enforcement (FD-8) | Done |
+| T12b | 4 | Ingrid | Repair review R13 | Open ROs exclude DRAFT | Done |
+| T13 | 5 | Rafael | All build tasks | `docs/test-report.md`, `web/e2e/*` (Playwright smoke, guardrail scan, security hooks) | Done — GO |
+| T14 | 5 | Zara | All build tasks | `docs/security-review.md` | Done — release approved (no Critical/High) |
+| T15a | 5 | Harald | All build tasks | `docs/reviews/domain/v1-built-ui-review.md` | Done — veto on 2 MUST items, cleared after T16 |
+| T15b | 5 | Leila | All build tasks | `docs/reviews/design/v1-ux-review.md` | Done |
+| T16a | 6 | Nina | T13–T15 | Resources disclaimer (M-1), sticky banner/layout (U01), border contrast (U02/U03), ErrorBoundary (S-01), Settings data notice (S-04) | See final status |
+| T16b | 6 | Ingrid | T13–T15 | "(fictional)" kept in chart tooltips and tables (M-2), legible spend axis on mobile (D-01) | See final status |
+| T18 | 6 | Maya | T16 | Final lint/typecheck/test/build/e2e, this log, commit and push to `main` | See final status |
+
+## Dependency graph
+
+```mermaid
+flowchart LR
+  T1[T1 PM] & T2[T2 BA] & T4[T4 Data] & T5[T5 UX] --> ADR4[ADR-0004]
+  T3[T3 Architect] --> T8[T8 Threat model] & T9[T9 Scaffold]
+  ADR4 --> T6[T6 Domain] & T7[T7a/b/c Specialists]
+  T9 --> T10[T10 Data layer] & T11a[T11a Shell]
+  T6 & T7 & T8 -. decisions forwarded .-> T10
+  T10 & T11a --> T11b[T11b Pages] & T12[T12 Analytics]
+  T10 --> T1b[T1b/T2b/T4b doc alignment]
+  T9 --> T17[T17 Deploy readiness]
+  T11b & T12 & T17 --> T13[T13 QA] & T14[T14 Security] & T15[T15a/b Reviews]
+  T13 & T14 & T15 --> T16[T16 Fixes] --> T18[T18 Final checks and push]
+```
+
+## Parallelism achieved
+- Wave 1: 5 agents in parallel (T1–T5).
+- Wave 2: 6 agents in parallel (T6, T7a–c, T8, T9).
+- Waves 3–4: up to 6 agents in parallel (T10 ∥ T11a; then T11b ∥ T12 ∥ T1b ∥ T2b ∥ T4b ∥ T17).
+- Wave 5: 4 reviewers in parallel (T13, T14, T15a, T15b).
+- Wave 6: 2 fixers in parallel (T16a ∥ T16b).
+
+## Interruptions
+- A usage limit stopped T11b, T12 and T4b part-way. All partial work stayed on disk. The same agents were resumed
+  with their context intact; nothing was redone or overwritten.
+
+## Conflict resolution
+Recorded in [ADR-0004](decisions/ADR-0004-v1-wave1-conflict-resolutions.md) (D1–D11: status sets, hard delete,
+spend, alerts, supplier score, TAT, storage keys, overdue deliveries, calendar days) and
+[ADR-0005](decisions/ADR-0005-v1-deferred-review-items.md) (deferred review items). Harald's compliance wording
+(FD-1..FD-8) overrode the earlier logistics wording under his veto.

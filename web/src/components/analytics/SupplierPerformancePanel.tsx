@@ -72,7 +72,7 @@ export default function SupplierPerformancePanel() {
   const [showDef, setShowDef] = useState(false);
   const rows = useMemo(() => allSupplierPerformance({ suppliers, purchaseOrders, repairOrders, shipments }), [suppliers, purchaseOrders, repairOrders, shipments]);
   const scored = useMemo(
-    () => rows.filter((r) => r.score !== null).map((r) => ({ label: shortName(r.name), score: r.score as number, grade: r.grade })).sort((a, b) => b.score - a.score),
+    () => rows.filter((r) => r.score !== null).map((r) => ({ label: r.name, score: r.score as number, grade: r.grade })).sort((a, b) => b.score - a.score),
     [rows],
   );
 
@@ -124,7 +124,7 @@ export default function SupplierPerformancePanel() {
           <BarChart data={scored} layout="vertical" margin={{ top: 4, right: 40, bottom: 0, left: 0 }}>
             <CartesianGrid stroke="var(--chart-grid)" horizontal={false} />
             <XAxis type="number" domain={[0, 100]} tickLine={false} axisLine={false} />
-            <YAxis type="category" dataKey="label" width={170} tickLine={false} axisLine={false} fontSize={11} />
+            <YAxis type="category" dataKey="label" width={170} tickLine={false} axisLine={false} fontSize={11} tickFormatter={shortName} />
             <Tooltip cursor={{ fill: 'var(--surface-2)' }} content={<ChartTooltip unit="/ 100" definition={SUPPLIER_SCORE_DEFINITION} />} />
             <Bar dataKey="score" fill="var(--chart-1)" isAnimationActive={false} radius={[0, 3, 3, 0]}>
               <LabelList dataKey="score" position="right" formatter={(v: unknown) => Number(v).toFixed(1)} fill="var(--text)" fontSize={12} />

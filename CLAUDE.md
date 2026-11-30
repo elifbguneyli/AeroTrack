@@ -6,7 +6,10 @@ spare-parts tracking, component/engine repair (MRO) and international logistics.
 ## Project status
 - Research knowledge base: done (`docs/01–13`, index `docs/README.md`).
 - AI development team: defined (18 subagents, 25 skills, 18 knowledge folders).
-- Application code: **not started**. Do not scaffold or write application code unless the user explicitly asks.
+- Application: **v1 built** in `web/` (React + TypeScript + Vite, localStorage persistence, Netlify-ready via
+  root `netlify.toml`). See `README.md`, `docs/product-requirements.md`, `docs/software-architecture.md`,
+  `docs/data-model.md`, `docs/test-report.md`, `docs/security-review.md`, `docs/agent-execution-log.md`.
+- Quality gate: `cd web && npm run check` (lint, typecheck, tests, build) must pass before pushing.
 
 ## Non-negotiable rules
 1. **Educational prototype.** AeroTrack is not a certified maintenance, airworthiness, customs or export-control
