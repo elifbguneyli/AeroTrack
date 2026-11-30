@@ -1,4 +1,38 @@
-// Placeholder: the frontend replaces this with the route table (architecture section 7).
+import { Route, Routes } from 'react-router-dom';
+import { AppShell } from './components/AppShell';
+import { ToastProvider } from './components/ToastProvider';
+import { ThemeProvider } from './theme/ThemeProvider';
+import AlertsPage from './pages/AlertsPage';
+import DashboardPage from './pages/DashboardPage';
+import LogisticsPage from './pages/LogisticsPage';
+import NotFoundPage from './pages/NotFoundPage';
+import PartsPage from './pages/PartsPage';
+import ProcurementPage from './pages/ProcurementPage';
+import RepairsPage from './pages/RepairsPage';
+import ResourcesPage from './pages/ResourcesPage';
+import SettingsPage from './pages/SettingsPage';
+import SuppliersPage from './pages/SuppliersPage';
+
+/** Route table (architecture section 7). The router itself lives in main.tsx so tests can use MemoryRouter. */
 export default function App() {
-  return <main>AeroTrack — scaffold</main>;
+  return (
+    <ThemeProvider>
+      <ToastProvider>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route index element={<DashboardPage />} />
+            <Route path="procurement/*" element={<ProcurementPage />} />
+            <Route path="parts/*" element={<PartsPage />} />
+            <Route path="repairs/*" element={<RepairsPage />} />
+            <Route path="logistics/*" element={<LogisticsPage />} />
+            <Route path="suppliers/*" element={<SuppliersPage />} />
+            <Route path="alerts" element={<AlertsPage />} />
+            <Route path="resources" element={<ResourcesPage />} />
+            <Route path="settings" element={<SettingsPage />} />
+            <Route path="*" element={<NotFoundPage />} />
+          </Route>
+        </Routes>
+      </ToastProvider>
+    </ThemeProvider>
+  );
 }

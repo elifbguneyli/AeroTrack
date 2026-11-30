@@ -1,0 +1,109 @@
+import type { ReactNode } from 'react';
+import { ExternalLink } from '../components/ExternalLink';
+import { PageHeader } from '../components/PageHeader';
+
+interface Resource {
+  title: string;
+  description: string;
+  href: string;
+}
+
+const REPO = 'https://github.com/elifbguneyli/AeroTrack';
+const DOCS_TREE = `${REPO}/tree/main/docs`;
+
+const LIBRARIES: Resource[] = [
+  { title: 'React', description: 'UI library used for all screens and components.', href: 'https://react.dev' },
+  { title: 'React Router', description: 'Client-side routing and layout routes.', href: 'https://reactrouter.com' },
+  { title: 'Vite', description: 'Dev server and production build tool.', href: 'https://vite.dev' },
+  { title: 'TypeScript', description: 'Typed JavaScript used across the app.', href: 'https://www.typescriptlang.org/docs/' },
+  { title: 'Recharts', description: 'Charting library for dashboard visualisations.', href: 'https://recharts.github.io' },
+  { title: 'Lucide', description: 'Icon set used in navigation and controls.', href: 'https://lucide.dev' },
+  { title: 'Vitest', description: 'Unit and component test runner.', href: 'https://vitest.dev' },
+  { title: 'Testing Library', description: 'Accessible, user-centred component testing utilities.', href: 'https://testing-library.com/docs/react-testing-library/intro/' },
+  { title: 'ESLint', description: 'Linting, including accessibility rules.', href: 'https://eslint.org/docs/latest/' },
+  { title: 'Netlify docs', description: 'Static hosting and deployment of the demo.', href: 'https://docs.netlify.com' },
+];
+
+// URLs copied from docs/13-sources.md.
+const SOURCES: Resource[] = [
+  { title: 'FAA AC 20-62E', description: 'Eligibility, quality and identification of aeronautical replacement parts.', href: 'https://www.faa.gov/regulations_policies/advisory_circulars/index.cfm/go/document.information/documentid/780198' },
+  { title: 'FAA Order 8130.21J', description: 'Completion of FAA Form 8130-3 under Part 21.', href: 'https://www.faa.gov/regulations_policies/orders_notices/index.cfm/go/document.information/documentID/1044438' },
+  { title: 'FAA AC 21-29D', description: 'Detecting and reporting suspected unapproved parts.', href: 'https://www.faa.gov/regulations_policies/advisory_circulars/index.cfm/go/document.information/documentID/1029789' },
+  { title: 'FAA AC 00-56B', description: 'Voluntary industry distributor accreditation program.', href: 'https://www.faa.gov/regulations_policies/advisory_circulars/index.cfm/go/document.information/documentID/1027607' },
+  { title: 'EASA Regulation (EU) No 1321/2014', description: 'Continuing airworthiness requirements and approvals.', href: 'https://www.easa.europa.eu/en/document-library/regulations/commission-regulation-eu-no-13212014' },
+  { title: 'ICC Incoterms rules', description: 'Standard trade terms used for quotes and shipments.', href: 'https://iccwbo.org/business-solutions/incoterms-rules/' },
+  { title: 'IATA dangerous goods by air', description: 'Overview of transporting dangerous goods by air.', href: 'https://www.iata.org/en/publications/newsletters/iata-knowledge-hub/what-you-need-to-know-about-the-transport-of-dangerous-goods-by-air/' },
+  { title: 'ATA Spec 2000', description: 'Industry e-business standard for materiel management.', href: 'https://ataebiz.org/spec-2000/' },
+];
+
+const PROJECT: Resource[] = [
+  { title: 'GitHub repository', description: 'Source code, issues and history of AeroTrack.', href: REPO },
+  { title: 'Research documentation', description: 'All research, requirements and design documents in the docs folder.', href: DOCS_TREE },
+];
+
+const RESEARCH_DOCS = [
+  '01 Aviation procurement processes and workflows',
+  '02 Spare parts management, identification and traceability',
+  '03 Maintenance, repair and overhaul (MRO) workflows',
+  '04 International shipping, logistics and customs',
+  '05 Supplier management, purchase orders and quotations',
+  '06 Regulatory requirements and documentation',
+  '07 Operational KPIs',
+  '08 Business problems, risks and bottlenecks',
+  '09 Existing solutions, standards and best practices',
+  '10 Functional requirements and MVP scope',
+  '11 End-to-end workflow example (synthetic)',
+  '12 Glossary',
+  '13 Consolidated sources',
+];
+
+const ASSIGNMENT: Resource[] = [
+  { title: 'Assignment guide', description: 'The brief and guidance for this educational project.', href: 'https://claude.ai/artifact/NTCut33EUofio3qY7ZNCXQ' },
+];
+
+function ResourceCard({ item }: { item: Resource }) {
+  return (
+    <li className="card resource-card">
+      <h3>{item.title}</h3>
+      <p>{item.description}</p>
+      <ExternalLink href={item.href}>Official link</ExternalLink>
+    </li>
+  );
+}
+
+function Section({ id, title, items, children }: { id: string; title: string; items: Resource[]; children?: ReactNode }) {
+  return (
+    <section className="resource-section" aria-labelledby={id}>
+      <h2 id={id}>{title}</h2>
+      <ul className="card-grid plain-list">
+        {items.map((item) => <ResourceCard key={item.href} item={item} />)}
+        {children}
+      </ul>
+    </section>
+  );
+}
+
+export default function ResourcesPage() {
+  return (
+    <>
+      <PageHeader title="Resources" description="Documentation, research sources and project links used to build AeroTrack." />
+      <p className="muted resources-intro">
+        AeroTrack is an educational prototype with synthetic data only. It is not a certified aviation maintenance or
+        airworthiness system. Regulatory sources below are for study; confirm requirements with the authority.
+      </p>
+      <Section id="res-libraries" title="Libraries" items={LIBRARIES} />
+      <Section id="res-sources" title="Research sources" items={SOURCES} />
+      <Section id="res-project" title="Project" items={PROJECT}>
+        <li className="card resource-card">
+          <h3>In-repo research documents</h3>
+          <ul>
+            {RESEARCH_DOCS.map((t) => (
+              <li key={t}><ExternalLink href={DOCS_TREE} hideIcon>{t}</ExternalLink></li>
+            ))}
+          </ul>
+        </li>
+      </Section>
+      <Section id="res-assignment" title="Assignment guide" items={ASSIGNMENT} />
+    </>
+  );
+}

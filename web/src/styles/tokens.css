@@ -1,0 +1,51 @@
+/* Design tokens (docs/design/ui-design-spec.md section 2). data-theme is set on <html>. */
+:root {
+  color-scheme: light;
+  --bg: #f4f6f9; --surface: #ffffff; --surface-2: #eef2f7;
+  --border: #cbd5e1; --border-strong: #94a3b8;
+  --text: #0f1b2d; --text-muted: #475569;
+  --sidebar-bg: #0f2340; --sidebar-text: #e2e8f0; --sidebar-active: #1e3a66;
+  --primary: #1f5fbf; --primary-hover: #194e9e; --primary-contrast: #ffffff;
+  --focus-ring: #0b57d0;
+  --success: #166534; --success-bg: #dcfce7;
+  --warning: #8a3f0b; --warning-bg: #fef3c7;
+  --danger: #b91c1c; --danger-bg: #fee2e2;
+  --info: #0c5a8a; --info-bg: #e0f2fe;
+  --neutral: #475569; --neutral-bg: #e2e8f0;
+  --chart-1: #0072b2; --chart-2: #e69f00; --chart-3: #009e73;
+  --chart-4: #cc79a7; --chart-5: #56b4e9; --chart-6: #d55e00;
+  --chart-grid: #e2e8f0;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0b1220; --surface: #121c2e; --surface-2: #1a2740;
+  --border: #2b3a55; --border-strong: #4a5d7e;
+  --text: #e6ecf5; --text-muted: #a3b1c6;
+  --sidebar-bg: #08101d; --sidebar-text: #d5deeb; --sidebar-active: #1a2c4d;
+  --primary: #6ea8ff; --primary-hover: #8fbdff; --primary-contrast: #0b1220;
+  --focus-ring: #9cc4ff;
+  --success: #6ee7a0; --success-bg: #0f3a28;
+  --warning: #fbbf4d; --warning-bg: #3f2e08;
+  --danger: #ff9494; --danger-bg: #4a1618;
+  --info: #7dd3fc; --info-bg: #0c3350;
+  --neutral: #b6c2d4; --neutral-bg: #263248;
+  --chart-1: #56b4e9; --chart-2: #f0b429; --chart-3: #3dd6a5;
+  --chart-4: #e58fbf; --chart-5: #9aa9ff; --chart-6: #ff8f5a;
+  --chart-grid: #2b3a55;
+}
+:root {
+  --font-sans: Inter, 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 16px; --fs-xl: 20px; --fs-2xl: 24px; --fs-kpi: 28px;
+  --fw-regular: 400; --fw-medium: 500; --fw-semibold: 600; --lh: 1.45;
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --space-7: 48px;
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 12px; --radius-pill: 999px;
+  --shadow-1: 0 1px 2px rgb(15 27 45 / 0.08);
+  --shadow-2: 0 4px 12px rgb(15 27 45 / 0.12);
+  --shadow-3: 0 12px 32px rgb(15 27 45 / 0.22);
+  --sidebar-w: 248px; --sidebar-w-collapsed: 64px; --topbar-h: 56px; --row-h: 36px;
+  --target: 36px;
+}
+@media (max-width: 899px) {
+  :root { --target: 44px; }
+}
