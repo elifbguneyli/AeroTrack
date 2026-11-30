@@ -1,360 +1,376 @@
 # AeroTrack v1 — Data Model
 
-Owner: Tomasz (Data Modeler) · Task T4 · Date: 2026-11-30 · Status: draft for Wave 2 review (T6, T7)
-Binding inputs: [plans/2026-11-30-v1-build.md](plans/2026-11-30-v1-build.md), [10 §6](10-mvp-requirements.md),
-[02](02-spare-parts-traceability.md), [03](03-mro-workflows.md), [04](04-logistics-customs.md),
-[05](05-supplier-management.md), [07](07-kpis.md), [11](11-end-to-end-workflow-example.md).
+Owner: Tomasz (Data Modeler) · Tasks T4 → **T4b** (aligned to implementation) · Date: 2026-11-30 · Status: as-built v1
+Implemented truth: `web/src/domain/{types,labels,validation,rules,constants,ids,workflows,alerts}.ts`,
+`web/src/data/{store,persistence,storage,seed}.ts`, `web/src/lib/kpi.ts`. Decisions: [ADR-0004](decisions/ADR-0004-v1-wave1-conflict-resolutions.md)
+D1–D11, domain reviews [FD-1..FD-8, C1–C4](reviews/domain/v1-domain-review.md), [procurement](reviews/domain/v1-procurement-review.md),
+[repair](reviews/domain/v1-repair-review.md), [logistics](reviews/domain/v1-logistics-review.md); API: [T10 handoff](handoffs/T10-data-layer-api.md).
+Research: [10 §6](10-mvp-requirements.md), [02](02-spare-parts-traceability.md), [03](03-mro-workflows.md), [04](04-logistics-customs.md), [07](07-kpis.md), [11](11-end-to-end-workflow-example.md).
 
-> Educational prototype — synthetic data only — not for operational or airworthiness use. Document records hold
-> **user-entered reference metadata**; AeroTrack never issues, validates or certifies any release document.
+> Educational prototype — synthetic data only — not a certified aviation maintenance or airworthiness system. Not for
+> operational use. Document records hold **user-entered reference metadata**; AeroTrack never issues, verifies or
+> certifies any release document.
 
-v1 is a single-user, client-only React app persisting to `localStorage` through a typed repository layer
-(`web/src/data`); types, validators, rules and alerts live in `web/src/domain`. All money is USD. This document is
-a deliberate **v1 simplification** of the docs/10 §6 conceptual model (no Requirement/RFQ/Quote/Receipt/Invoice
-entities, documents embedded on parts, one header-level promised date per PO). See §8 for the v2 Postgres path.
+v1 is a single-user, client-only React app persisting to `localStorage` through a typed store (`web/src/data`); types,
+validators, rules and alerts live in `web/src/domain` (no React). All money is USD. This is a deliberate **v1
+simplification** of the docs/10 §6 model (no Requirement/RFQ/Quote/Receipt/Invoice entities, documents embedded on
+parts, header-level promised date per PO). Statuses and transitions follow the BA document (ADR-0004 D1); this
+document owns field shapes and collection names (D9). §8 gives the v2 Postgres path; §9 lists changes since review.
 
 ## 1. Conventions
-
-| Topic | Rule |
+| Topic | Rule (as implemented) |
 |---|---|
-| Record ids | `string`, `<prefix>_<12 chars [a-z0-9]>`, generated client-side, immutable. Prefixes: `sup`, `po`, `pol` (PO line), `sp` (spare part), `doc`, `ro`, `sh`, `act`. Seed ids are deterministic (§7.1). |
-| Business numbers | Separate from `id`, unique per collection, immutable after create. `SUP-NNNN`, `PO-YY-NNNN`, `RO-YY-NNNN`, `SH-YY-NNNN` (`YY` = 2-digit year of creation). Next number = highest existing sequence for that prefix+year + 1, zero-padded to 4. Regex: `^SUP-\d{4}$`, `^(PO|RO|SH)-\d{2}-\d{4}$`. |
-| Calendar dates | `string` `'YYYY-MM-DD'` (type alias `IsoDate`). Business dates (order, promised, sent, completed…) are dates, not instants. Day differences are computed by parsing both as UTC midnight (DST-safe); "today" = the user's local calendar date. |
-| Timestamps | `string` full ISO 8601 UTC `'YYYY-MM-DDTHH:mm:ss.sssZ'` (alias `IsoDateTime`) from `new Date().toISOString()`. Every stored record has `createdAt` and `updatedAt` (set by the repository, never by forms). |
-| Money | `number` in USD, ≥ 0, ≤ 99,999,999.99, rounded to 2 decimals on write (`Math.round(x*100)/100`). PO also stores `currency: 'USD'` (literal) so v2 multi-currency is additive. |
-| Enums | TypeScript string unions, values `UPPER_SNAKE`; display labels only via the label maps in §4. |
-| Optional fields | `field?: T` — omitted (not `null`, not `''`) when empty. Validators trim strings; an empty string becomes `undefined`. |
-| Text limits | Short text ≤ 120 chars; `description` ≤ 200; `notes`/long text ≤ 2,000. |
-| Synthetic guard | Contact emails must end `@example.com` or `@example.org`; `aircraftRef` must match `^XX-SYN\d{2}$`. Seed P/Ns follow `SYN-` (§7). |
+| Record ids | `<prefix>_<12 chars [a-z0-9]>` from `crypto.getRandomValues` (`ids.ts newId`), immutable. Prefixes `sup`, `po`, `pol` (PO line), `sp`, `doc`, `ro`, `sh`, `act`. Seed ids are fixed (§7.1). Load rejects ids > 60 chars or duplicated across collections. |
+| Business numbers | Separate from `id`, set by the store on create, immutable. `SUP-NNNN`; `PO-YY-NNNN`, `RO-YY-NNNN`, `SH-YY-NNNN` (`YY` = year of *today* at create). Next = highest sequence for prefix+year + 1, zero-padded 4. Unique per collection (validator). |
+| Calendar dates | `IsoDate` `'YYYY-MM-DD'`. Business dates (order, promised, sent, completed…) are dates; day differences via UTC midnight (`daysBetween`), whole calendar days (D11). "Today" = browser local date. |
+| Timestamps | `IsoDateTime` UTC `'…THH:mm:ss.sssZ'`. Every record has `createdAt`/`updatedAt` set by the store. Workflow `…At` timestamps are set only by transitions (§2.2, §2.5). |
+| Money | `number` USD, 0 ≤ x ≤ 99,999,999.99, ≤ 2 decimals; normaliser rounds with `round2`. PO stores `currency: 'USD'` (literal) so multi-currency is additive in v2. |
+| Enums | `as const` arrays + string unions, `UPPER_SNAKE`; UI text only via `labels.ts` maps (§4). |
+| Optional fields | `field?: T`, omitted when empty. `normalizeRecord` keeps known keys only, trims strings, drops `''`/`null`, upper-cases `partNumber` and `trackingNumber`. |
+| Text limits | Short text ≤ 120; `description`/`workscope`/`removalReason` ≤ 200; reasons/notes on transitions ≤ 500; `notes` ≤ 2,000; references ≤ 60. |
+| Synthetic guard | P/N must match `^[A-Z0-9][A-Z0-9-]{2,39}$` **and** `pnKey` start with `SYN` (spare part, PO line, RO; FD-8). `aircraftRef` `^XX-SYN\d{2}$`. Supplier `name` must end `(fictional)` (D-07). Contact email: format only (see §10). S/N, batch, doc ref, tracking: helper text "Synthetic values only, e.g. SYN-HP-1187". |
+| Workflow-owned fields | Listed per entity as **[WF]**: ignored on create, rejected on update ("This field changes only through workflow actions"). Edit locks per status: `editableFields()` (§2.2–2.5). |
 
-`BaseRecord = { id: string; createdAt: IsoDateTime; updatedAt: IsoDateTime }` — every entity below extends it.
+`BaseRecord = { id; createdAt; updatedAt }` — every entity except embedded rows and activity entries extends it.
 
 ## 2. Entities
-
 ### 2.1 Supplier (`suppliers[]`)
-| Field | TS type | Req | Validation / constraint | Notes |
+| Field | Type | Req | Validation | Notes |
 |---|---|---|---|---|
-| number | string | Y | `SUP-NNNN`, unique | e.g. `SUP-0004` |
-| name | string | Y | 2–120, unique (case-insensitive) | Seed names end "(fictional)" |
-| type | SupplierType | Y | enum | DISTRIBUTOR / OEM / REPAIR_STATION / LOGISTICS |
-| approvalStatus | SupplierApprovalStatus | Y | enum | ASL status (docs/05 §2) |
-| approvalNotes | string | N | ≤ 2,000 | Restrictions, e.g. "Consumables only" |
-| country | string | Y | ISO 3166-1 alpha-2, `^[A-Z]{2}$` | |
-| city | string | N | ≤ 120 | |
-| contactName | string | Y | 2–120 | Fictional person |
-| contactEmail | string | Y | email; domain `example.com`/`example.org` | |
-| contactPhone | string | N | ≤ 40 | Seed uses `+00 000 0000 NNN` |
-| certifications | string | N | ≤ 2,000 | Free text, user-entered (e.g. "FAA Part 145; EASA Part-145 (synthetic)") |
-| contractedTatDays | number | N | integer 1–730 | Repair TAT target; default for new ROs |
-| qualityRating | number | Y | integer 1–5 | Buyer's subjective rating, shown on scorecard |
-| notes | string | N | ≤ 2,000 | |
+| number | string | Y | `^SUP-\d{4}$`, unique | store-assigned |
+| name | string | Y | 2–120, ends `(fictional)`, unique case-insensitive | shown in full everywhere (D-07) |
+| type / approvalStatus | SupplierType / SupplierApprovalStatus | Y | enum | approval = internal ASL status, not a regulatory approval (FD-7) |
+| approvalNotes | string | N | ≤ 2,000 | e.g. "Consumables only" (shown in CONDITIONAL warning) |
+| country | string | Y | `^[A-Z]{2}$` | ISO 3166-1 alpha-2 |
+| contactName | string | Y | 2–120 | fictional |
+| contactEmail | string | Y | email format, ≤ 120 | seed uses `@example.com` |
+| city / contactPhone | string | N | ≤ 120 / ≤ 40 | seed phone `+00 000 0000 NNN` |
+| certifications / notes | string | N | ≤ 2,000 | label "Certifications (user-entered, not verified)" |
+| contractedTatDays | number | N | integer 1–730 | default for new ROs of this vendor |
+| qualityRating | number | N | integer 1–5 | optional (procurement F9) |
+
+Rules: SUSPENDED/DISQUALIFIED **block** PO/RO create, re-pointing and DRAFT saves, PO `submit`, RO `send` (V1-BR-20,
+no override). PENDING/CONDITIONAL return a warning text only.
 
 ### 2.2 PurchaseOrder (`purchaseOrders[]`) with embedded `lines[]`
-| Field | TS type | Req | Validation / constraint | Notes |
+| Field | Type | Req | Validation | Notes |
 |---|---|---|---|---|
-| number | string | Y | `PO-YY-NNNN`, unique | |
-| supplierId | string | Y | must reference existing Supplier | |
-| status | PoStatus | Y | enum; status/date rules below | |
-| priority | Priority | Y | enum | AOG / CRITICAL / ROUTINE |
-| orderDate | IsoDate | Y | | Date PO raised |
-| promisedDeliveryDate | IsoDate | Y | ≥ orderDate | Supplier promise (header level in v1) |
-| actualDeliveryDate | IsoDate | N | ≥ orderDate; required when status ∈ {RECEIVED, CLOSED}; forbidden when DRAFT/PENDING_APPROVAL/APPROVED | Drives OTD |
-| currency | `'USD'` | Y | literal | |
-| lines | PurchaseOrderLine[] | Y | ≥ 1 line, ≤ 50 | |
-| shippingCost | number | N | money | Freight/AOG premium, included in total |
-| aircraftRef | string | N | `^XX-SYN\d{2}$` | |
-| supplierOverrideReason | string | N | required (≥ 10 chars) to leave DRAFT if supplier approvalStatus ∉ {APPROVED, CONDITIONAL} (BR-02 light) | |
-| notes | string | N | ≤ 2,000 | |
-| *total* | number | derived | Σ line totals + (shippingCost ?? 0), 2 dp | **Never stored**; computed by `poTotal()` |
+| number | string | Y | `^PO-\d{2}-\d{4}$`, unique | |
+| supplierId | string | Y | existing Supplier | |
+| status | PoStatus | Y | enum **[WF]** | create = DRAFT |
+| priority / orderDate | Priority / IsoDate | Y | enum / date | priority drives OTD tolerance and alert severity |
+| promisedDeliveryDate | IsoDate | Y | ≥ orderDate | current promise; editable in SUBMITTED/ACKNOWLEDGED, revisable on `acknowledge` |
+| originalPromisedDate | IsoDate | cond | required from SUBMITTED on **[WF]** | promise at `submit`, never changes; **OTD basis** |
+| actualDeliveryDate | IsoDate | cond | ≥ orderDate; forbidden before RECEIVED; required RECEIVED/CLOSED **[WF]** | set by `receive` |
+| currency | `'USD'` | Y | literal **[WF]** | |
+| lines | PurchaseOrderLine[] | Y | 1–50 | |
+| shippingCost | number | N | money | included in total (F3) |
+| aircraftRef / notes | string | N | `^XX-SYN\d{2}$` / ≤ 2,000 | |
+| submittedAt, acknowledgedAt, shippedAt, receivedAt, closedAt, cancelledAt | IsoDateTime | N | ISO timestamp **[WF]** | one per transition |
+| cancelReason | string | cond | ≤ 500; required when CANCELLED **[WF]** | |
+| *total* | number | derived | `poTotal()` = Σ round2(qty × unitPrice) + shippingCost | never stored |
 
-**PurchaseOrderLine** (embedded, no BaseRecord timestamps): `id` (`pol_…`), `partNumber` (Y, `^[A-Z0-9][A-Z0-9-]{2,39}$`,
-stored upper-case), `description` (Y, 2–200), `quantity` (Y, integer 1–9,999), `unitPrice` (Y, money),
-`condition` (Y, ConditionCode), `receivedQuantity` (N, integer 0..quantity; required = quantity when PO RECEIVED/CLOSED).
-Derived `lineTotal = round2(quantity × unitPrice)`.
+**PurchaseOrderLine** (embedded): `id` (`pol_…`), `partNumber` (Y, SYN P/N), `description` (Y, 2–200), `quantity`
+(Y, integer 1–9,999), `unitPrice` (Y, money), `condition` (Y, ConditionCode). `submit` requires total > 0.
+Edit locks: DRAFT all fields; SUBMITTED/ACKNOWLEDGED `promisedDeliveryDate`, `priority`, `notes`; later `notes` only.
 
 ### 2.3 SparePart — inventory record (`spareParts[]`)
-| Field | TS type | Req | Validation / constraint | Notes |
+| Field | Type | Req | Validation | Notes |
 |---|---|---|---|---|
-| partNumber | string | Y | `^[A-Z0-9][A-Z0-9-]{2,39}$`, upper-case | Search key `pnKey = upper(pn).replace(/[\s-]/g,'')` derived, not stored (FR-MD-02) |
-| isSerialized | boolean | Y | | Rotables, engines: true; consumables: false |
-| serialNumber | string | N | required if isSerialized; 2–40; (partNumber, serialNumber) unique | |
-| batchNumber | string | N | ≤ 40; only when !isSerialized | Seed `LOT-SYN-YYYYMM-NN` |
-| description | string | Y | 2–200 | |
-| ataChapter | string | N | `^\d{2}$` | e.g. `'29'` |
-| quantity | number | Y | integer ≥ 0; must be 1 if isSerialized | |
-| unitOfMeasure | UnitOfMeasure | Y | enum | |
-| condition | ConditionCode | Y | enum | Commercial label, not a regulatory status |
-| location | string | Y | 2–60 | Station-zone-bin, e.g. `IST-R-04-B`; `XX-SYN07` style text allowed for INSTALLED |
-| status | PartStatus | Y | enum; rules below | |
-| documents | PartDocument[] | Y | may be empty; ≤ 20 | |
-| unitCost | number | Y | money | Stock valuation (USD) |
-| aircraftRef | string | N | `^XX-SYN\d{2}$`; required when INSTALLED | |
-| notes | string | N | ≤ 2,000 | Quarantine reason goes here |
-| *documentStatus* | DocumentStatus | derived | DOCUMENTS_COMPLETE if ≥ 1 document of type FAA_8130_3, EASA_FORM_1 or COC; else DOCUMENTS_MISSING | Data-completeness indicator only |
+| partNumber | string | Y | SYN P/N, upper-case | `pnKey = upper(pn) − spaces/dashes` derived |
+| isSerialized | boolean | Y | | |
+| serialNumber | string | cond | required if serialized; 2–40; unique per (pnKey, snKey) | |
+| batchNumber | string | N | ≤ 40; forbidden if serialized | seed `LOT-SYN-YYYYMM-NN` |
+| description / ataChapter | string | Y / N | 2–200 / `^\d{2}$` | |
+| quantity / unitOfMeasure | number / UnitOfMeasure | Y | serialized: exactly 1, else integer 0–999,999 / enum | |
+| condition | ConditionCode | Y | enum | commercial, user-entered (FD-4) |
+| location | string | Y | 2–60 | non-serialized: (pnKey, condition, location) unique |
+| status | PartStatus | Y | enum; rules below | user-edited (no part workflow in v1) |
+| documents / unitCost | PartDocument[] / number | Y | ≤ 20, may be empty / money | unitCost = stock valuation |
+| aircraftRef | string | cond | `^XX-SYN\d{2}$`; required when INSTALLED | |
+| notes | string | cond | ≤ 2,000; required for QUARANTINE / QUARANTINE_SUSPECT | quarantine reason |
+| *documentStatus* | DocumentStatus | derived | `partDocumentStatus()` | not stored |
 
-**PartDocument** (embedded): `id` (`doc_…`), `type` (Y, DocumentType), `reference` (Y, 2–60, e.g. `SYN-8130-55190`),
-`issueDate` (N, IsoDate ≤ today), `notes` (N). Metadata only; no file upload in v1. UI shows "SYNTHETIC — NOT A
-REAL CERTIFICATE" next to seed document references.
+**PartDocument** (embedded): `id` (`doc_…`), `type` (Y), `reference` (Y, 2–60), `issuer` (N, ≤ 120), `issueDate`
+(N, ≤ today), `notes` (N, ≤ 2,000). Metadata only; no file upload. UI shows "SYNTHETIC — NOT A REAL CERTIFICATE" next
+to every FAA_8130_3 / EASA_FORM_1 / OTHER_CAA_RELEASE / COC reference (D-18).
 
-**Status rule (BR-03 light):** status IN_STOCK or RESERVED requires `documentStatus = DOCUMENTS_COMPLETE`; otherwise
-the validator rejects with "Documents missing — keep in Quarantine". QUARANTINE requires `notes` (reason).
-DATA_MISMATCH (P/N/S/N comparison against document metadata) is deferred to v2 when documents carry P/N/S/N.
+**Documents indicator (FD-3):** DOCUMENTS_COMPLETE iff ≥ 1 document with non-empty reference of type FAA_8130_3,
+EASA_FORM_1 or OTHER_CAA_RELEASE, or also COC when `isSerialized = false`; else DOCUMENTS_MISSING. Data-completeness
+only; no P/N–S/N match and no DATA_MISMATCH in v1 (D-03).
+**Status rules (FD-6):** IN_STOCK/RESERVED require condition ∈ {NE, NS, FN, OH, SV, RP, IT} *and* DOCUMENTS_COMPLETE
+(message "Documents missing — keep in Quarantine"); QUARANTINE* require notes; INSTALLED requires aircraftRef.
 
 ### 2.4 RepairOrder (`repairOrders[]`)
-| Field | TS type | Req | Validation / constraint | Notes |
+| Field | Type | Req | Validation | Notes |
 |---|---|---|---|---|
-| number | string | Y | `RO-YY-NNNN`, unique | |
-| itemType | RepairItemType | Y | enum ENGINE / COMPONENT | |
-| partNumber | string | Y | P/N regex as 2.3 | |
-| serialNumber | string | Y | 2–40 | ROs are always unit-specific |
-| description | string | Y | 2–200 | |
-| sparePartId | string | N | references SparePart with same P/N + S/N | Engines may have no inventory record |
-| vendorId | string | Y | references Supplier (type REPAIR_STATION or OEM recommended) | |
-| status | RoStatus | Y | enum; status/date rules below | |
-| priority | Priority | Y | enum | |
-| workscope | string | Y | 2–200 | e.g. "Repair/overhaul as required per CMM" |
-| removalReason | string | Y | 2–200 | |
-| removalDate | IsoDate | N | ≤ sentDate | Total-TAT start (docs/07) |
-| sentDate | IsoDate | N | required from SHIPPED_TO_VENDOR on | |
-| vendorReceivedDate | IsoDate | N | ≥ sentDate; required from RECEIVED_BY_VENDOR on | **Shop TAT start** |
-| quoteReceivedDate | IsoDate | N | ≥ vendorReceivedDate; required from QUOTE_RECEIVED on (except BER/CANCELLED) | |
-| quoteApprovedDate | IsoDate | N | ≥ quoteReceivedDate; required from QUOTE_APPROVED on | Customer-delay window |
-| expectedCompletionDate | IsoDate | Y | ≥ sentDate if set | Default vendorReceivedDate (or today) + contractedTatDays |
-| completedDate | IsoDate | N | ≥ vendorReceivedDate; required from REPAIRED_RELEASED on | **Shop TAT stop** (vendor release) |
-| returnedDate | IsoDate | N | ≥ completedDate; required for RECEIVED/CLOSED | Unit back in owner stock (Total-TAT stop) |
-| contractedTatDays | number | N | integer 1–730 | Snapshot of supplier value at create |
-| estimatedCost | number | Y | money | Budget / NTE amount |
-| quotedCost | number | N | money; required from QUOTE_RECEIVED on | > estimatedCost → UI warning "Quote exceeds NTE" |
-| finalCost | number | N | money; required for CLOSED | Used in spend & cost ratio |
-| outcome | RepairOutcome | N | required for CLOSED, BER, RETURNED_AS_IS, SCRAPPED | |
-| aircraftRef | string | N | `^XX-SYN\d{2}$` | Aircraft the unit was removed from |
-| supplierOverrideReason | string | N | as PO (BR-02 light) | |
-| notes | string | N | ≤ 2,000 | |
+| number | string | Y | `^RO-\d{2}-\d{4}$`, unique | |
+| itemType | RepairItemType | Y | enum | same lifecycle for both |
+| partNumber / serialNumber / description | string | Y | SYN P/N / 2–40 / 2–200 | ROs are unit-specific |
+| sparePartId | string | N | existing SparePart | engines may have none |
+| vendorId | string | Y | existing Supplier | create default `contractedTatDays` from vendor |
+| status / priority | RoStatus / Priority | Y | enum (status **[WF]**) | create = DRAFT |
+| workscope / removalReason | string | Y / N | 2–200 / ≤ 200 | |
+| removalDate | IsoDate | N | ≤ sentDate | Total-TAT start when present |
+| sentDate | IsoDate | cond | ≥ removalDate; required from SENT_TO_VENDOR **[WF]** | |
+| vendorReceivedDate | IsoDate | cond | ≥ sentDate; required from RECEIVED_BY_VENDOR **[WF]** | **Shop-TAT start** |
+| quoteReceivedDate | IsoDate | cond | ≥ vendorReceived; required in QUOTE_APPROVED/IN_REPAIR/AWAITING_PARTS **[WF]** | set by `record_quote` |
+| quoteApprovedDate | IsoDate | cond | ≥ quoteReceived; same requirement **[WF]** | customer-delay end |
+| expectedCompletionDate | IsoDate | Y | ≥ sentDate | drives delayed/due-soon |
+| completedDate | IsoDate | cond | ≥ vendorReceived; required COMPLETED/RETURNED **[WF]** | **Shop-TAT stop** (vendor-reported) |
+| returnedDate | IsoDate | cond | ≥ completedDate; required RETURNED **[WF]** | received back; TAT stop |
+| closedDate / closeReason | IsoDate / string | cond | required BER/SCRAPPED/RETURNED_AS_IS/CANCELLED; reason ≤ 500 **[WF]** | |
+| contractedTatDays | number | N | integer 1–730 | snapshot of vendor value |
+| estimatedCost | number | Y | money; > 0 to `send` | estimate / NTE |
+| quotedCost | number | cond | money; required with quote dates **[WF]** | > estimate → warning only |
+| finalCost | number | cond | money; required COMPLETED/RETURNED **[WF]** | |
+| outcome | RepairOutcome | cond | required COMPLETED/RETURNED; = BER / SCRAPPED / RETURNED_AS_IS for those statuses **[WF]** | "Outcome (vendor-reported)" |
+| isWarrantyClaim | boolean | N | | commercial basis, not an outcome (D-13) |
+| aircraftRef / notes | string | N | `^XX-SYN\d{2}$` / ≤ 2,000 | |
 
-Status order (for "required from … on"): DRAFT < APPROVED < SHIPPED_TO_VENDOR < RECEIVED_BY_VENDOR < UNDER_EVALUATION
-< QUOTE_RECEIVED < QUOTE_APPROVED < IN_REPAIR ⇄ AWAITING_PARTS < REPAIRED_RELEASED < SHIPPED_BACK < RECEIVED < CLOSED.
-Concluded (terminal) set: `CLOSED, BER, RETURNED_AS_IS, SCRAPPED, CANCELLED`. Transition rules are owned by T2
-(Lucas); v1 validators enforce the status↔date consistency above, not the transition graph.
+Rank order for "required from": DRAFT 0 < SENT_TO_VENDOR 1 < RECEIVED_BY_VENDOR 2 < UNDER_EVALUATION 3 <
+QUOTE_APPROVED 4 < IN_REPAIR = AWAITING_PARTS 5 < COMPLETED 6 < RETURNED 7. Terminal: RETURNED, RETURNED_AS_IS, BER,
+SCRAPPED, CANCELLED (`RO_TERMINAL_STATUSES`). "Quote received" is a derived flag (UNDER_EVALUATION + quoteReceivedDate),
+not a status. `complete` from UNDER_EVALUATION allows only NFF / INSPECTED_TESTED (quote dates then optional).
+Edit locks: terminal ROs `notes` only; otherwise all non-[WF] fields.
 
 ### 2.5 Shipment (`shipments[]`)
-| Field | TS type | Req | Validation / constraint | Notes |
+| Field | Type | Req | Validation | Notes |
 |---|---|---|---|---|
-| number | string | Y | `SH-YY-NNNN`, unique | |
-| direction | ShipmentDirection | Y | enum INBOUND / OUTBOUND | |
-| mode | ShipmentMode | Y | enum | |
-| reason | ShipmentReason | Y | enum | Reason for movement (FR-SH-01) |
-| carrier | string | Y | 2–120 | Free text; seed uses LOGISTICS supplier names |
-| trackingNumber | string | Y | `^[A-Z0-9-]{3,40}$` | Seed AWB `000-SYNNNNNN` |
-| origin / destination | string | Y | 2–60 each; must differ | Format `City (IATA)`, e.g. `Istanbul (IST)` |
-| isInternational | boolean | Y | | Enables compliance fields |
-| status | ShipmentStatus | Y | enum | |
-| customsStatus | CustomsStatus | Y | enum; NOT_REQUIRED allowed only if !isInternational | |
-| customsHoldReason | string | N | required when customsStatus = HELD | |
-| shipDate | IsoDate | Y | | Planned or actual dispatch |
-| expectedDeliveryDate | IsoDate | Y | ≥ shipDate | |
-| actualDeliveryDate | IsoDate | N | ≥ shipDate; required iff status = DELIVERED | |
-| purchaseOrderId | string | N | references PO; **not both** with repairOrderId | |
-| repairOrderId | string | N | references RO | |
-| incoterm | Incoterm | N | enum | |
-| incotermPlace | string | N | ≤ 60 | e.g. "Frankfurt" |
-| declaredValue | number | N | money | Customs value (USD), user-entered |
-| isDangerousGoods | boolean | Y | | User-entered flag; AeroTrack does not classify DG |
-| dgDeclarationRef | string | N | required when isDangerousGoods and status ≠ BOOKED | Reference only |
-| exportClassification | string | N | ≤ 60; required when isInternational and status ≠ BOOKED | "user-entered, informational" |
-| screeningRef | string | N | ≤ 60; same requirement as above | Restricted-party screening reference (BR-05 light) |
-| notes | string | N | ≤ 2,000 | |
+| number | string | Y | `^SH-\d{2}-\d{4}$`, unique | |
+| direction / mode / reason | ShipmentDirection / ShipmentMode / ShipmentReason | Y | enum | reason is a hint only, constrains nothing |
+| carrier | string | Y | 2–120 | free text; seed = LOGISTICS supplier name |
+| trackingNumber | string | cond | `^[A-Z0-9-]{3,40}$` after trim/upper; required outside BOOKED/CANCELLED | no carrier check |
+| origin / destination | string | Y | 2–60 each; must differ (case-insensitive) | `City (IATA)` |
+| isInternational | boolean | Y | | user-entered |
+| status | ShipmentStatus | Y | enum **[WF]** | create = BOOKED |
+| customsStatus | CustomsStatus | Y | enum **[WF]**; invariants below | create: PENDING if international else NOT_REQUIRED (re-derived while BOOKED) |
+| customsHoldReason | string | cond | ≤ 500; required when HELD **[WF]** | kept after release |
+| shipDate | IsoDate | Y | | planned dispatch |
+| expectedDeliveryDate | IsoDate | Y | ≥ shipDate | overdue basis |
+| actualDeliveryDate | IsoDate | cond | ≥ shipDate; required iff DELIVERED **[WF]** | |
+| purchaseOrderId | string | N | existing PO; INBOUND only; not with repairOrderId | |
+| repairOrderId | string | N | existing RO; either direction | |
+| incoterm / incotermPlace / declaredValue | Incoterm / string / number | N | enum / ≤ 60 / money | user-entered |
+| isDangerousGoods | boolean | Y | | "DG flag (user-entered)"; no classification |
+| dgDeclarationRef, exportClassification, screeningRef, invoiceRef; notes | string | N | ≤ 60 each; notes ≤ 2,000 | checklist items (below) |
+| shippedAt, arrivedAt, customsHeldAt, customsReleasedAt, exceptionAt, cancelledAt | IsoDateTime | N | **[WF]** | `customsHeldAt` drives AL-08 |
+| exceptionNote / cancelReason | string | cond | ≤ 500; required for EXCEPTION / CANCELLED **[WF]** | |
+
+Customs invariants: status CUSTOMS_HOLD ⇒ customsStatus HELD; HELD only in CUSTOMS_HOLD or EXCEPTION; international and
+not CANCELLED ⇒ customsStatus ≠ NOT_REQUIRED; international DELIVERED ⇒ RELEASED.
+**Checklist (V1-BR-34, D-06):** four user-entered references (exportClassification, screeningRef, dgDeclarationRef if DG,
+invoiceRef; "N/A – reason" counts). Gates `depart` only for **OUTBOUND + international**; no override. Badge "Compliance
+references recorded" / "Compliance references missing" — a record-keeping check, not a compliance decision
+`[NEEDS PROFESSIONAL VERIFICATION]` for any customs/export/DG content. Edit locks: DELIVERED/CANCELLED `notes` only.
 
 ### 2.6 ActivityLogEntry (`activity[]`, append-only)
-| Field | TS type | Req | Validation / constraint | Notes |
-|---|---|---|---|---|
-| id | string | Y | `act_…` | No updatedAt (immutable) |
-| at | IsoDateTime | Y | | Event time |
-| actor | string | Y | v1 constant `'Demo user'` | Forward-compatible with v2 auth |
-| entity | EntityType | Y | enum | |
-| entityId | string | Y | | May point to a deleted record |
-| entityLabel | string | Y | | Business number or `P/N S/N` snapshot, survives delete |
-| action | ActivityAction | Y | CREATE / UPDATE / DELETE / STATUS_CHANGE | STATUS_CHANGE wins if status changed in the same save |
-| fromStatus / toStatus | string | N | required for STATUS_CHANGE | |
-| summary | string | Y | ≤ 300 | e.g. "Status Quote received → Quote approved" |
+Fields (all required unless marked): `id` (`act_…`, no updatedAt) · `at` IsoDateTime · `actor` ≤ 120 (v1 constant
+`'Demo user'`) · `entity` EntityType · `entityId` ≤ 60 (may point to a deleted record) · `entityLabel` ≤ 120 (business
+number or `P/N S/N|batch` snapshot) · `action` ActivityAction · `fromStatus?` / `toStatus?` (set on STATUS_CHANGE) ·
+`summary` ≤ 300 (e.g. "RO-26-0127: Status In repair → Repair completed (vendor-reported)").
+Written only by the store: CREATE on create, UPDATE on edit (summary lists changed fields), STATUS_CHANGE on a
+transition that changes status (UPDATE when `from = to`, e.g. `record_quote`), DELETE on delete. Never stores a full
+record. Retention: newest **500** (`ACTIVITY_LIMIT`), oldest dropped; users cannot delete entries, only Reset can.
 
-Written only by the repository on every create/update/delete. Retention: newest 500 entries (oldest dropped) to
-bound storage; v2 moves to an unbounded `audit_log` table.
+### 2.7 Alert — derived, never stored
+`Alert = { id: '<TYPE>:<entityId>', rule: 'V1-AL-0n', type, severity, entity, entityId, entityLabel, title, dueDate,
+daysOverdue? | daysUntil? }` from `computeAlerts(db, today)`; sorted severity, daysOverdue desc, dueDate, id.
+DRAFT and terminal records never alert.
 
-### 2.7 Alert — DERIVED, never stored
-`Alert = { id: string /* `${type}:${entityId}` (stable) */; type: AlertType; severity: AlertSeverity; entity: EntityType;
-entityId: string; entityLabel: string; title: string; dueDate: IsoDate; daysOverdue?: number; daysUntil?: number }` —
-exactly one of `daysOverdue` (> 0) or `daysUntil` (≥ 0) is set. Computed by `deriveAlerts(state, today)`; sorted
-severity desc, then daysOverdue desc, then dueDate asc. Window and threshold constants: `DUE_SOON_DAYS = 7`,
-`QUOTE_PENDING_DAYS = 2` (docs/11 B10, 48 h).
-
-| AlertType | Condition | dueDate | Severity |
+| Rule | Type | Condition | Severity |
 |---|---|---|---|
-| PO_OVERDUE | PO status ∈ {APPROVED, SENT, ACKNOWLEDGED, PARTIALLY_RECEIVED}, no actualDeliveryDate, promised < today | promised | CRITICAL if AOG or > 7 d late, else WARNING |
-| PO_DUE_SOON | same statuses, today ≤ promised ≤ today + 7 | promised | WARNING if AOG, else INFO |
-| RO_OVERDUE | RO not concluded, no completedDate, expectedCompletionDate < today | expected | as PO_OVERDUE |
-| RO_DUE_SOON | RO not concluded, no completedDate, due within 7 d | expected | as PO_DUE_SOON |
-| RO_QUOTE_PENDING | status QUOTE_RECEIVED and quoteReceivedDate + 2 ≤ today | quoteReceived + 2 | WARNING (CRITICAL if AOG) |
-| SHIPMENT_OVERDUE | status ∉ {DELIVERED, CANCELLED}, expectedDeliveryDate < today | expected | as PO_OVERDUE, priority from linked PO/RO (else ROUTINE) |
-| SHIPMENT_DUE_SOON | status ∉ {DELIVERED, CANCELLED}, due within 7 d | expected | as PO_DUE_SOON |
-| CUSTOMS_HOLD | customsStatus = HELD | expectedDeliveryDate | WARNING (CRITICAL if linked AOG) |
+| AL-01/02 | PO_OVERDUE | status ∈ {SUBMITTED, ACKNOWLEDGED, SHIPPED}, promised < today | CRITICAL if AOG/CRITICAL, else WARNING |
+| AL-04 | PO_DUE_SOON | same statuses, today ≤ promised ≤ today + 7 | WARNING if AOG/CRITICAL, else INFO |
+| AL-03 | RO_OVERDUE | status ∈ SENT_TO_VENDOR … AWAITING_PARTS, expected < today | CRITICAL if > 7 d late, else WARNING |
+| AL-05 | RO_DUE_SOON | same statuses, expected within 7 d | INFO |
+| AL-09 | RO_QUOTE_PENDING | UNDER_EVALUATION with quoteReceivedDate ≥ 2 d ago | WARNING |
+| AL-06 | SHIPMENT_OVERDUE | not DELIVERED/CANCELLED, expected < today | CRITICAL if CUSTOMS_HOLD/EXCEPTION, else WARNING |
+| AL-07 | SHIPMENT_DUE_SOON | open, expected within 7 d | INFO |
+| AL-08 | CUSTOMS_HOLD | status CUSTOMS_HOLD | CRITICAL if held > 3 d (from customsHeldAt), else WARNING |
 
-## 3. Relationships and referential rules
+Constants (`constants.ts`): `DUE_SOON_DAYS 7`, `QUOTE_PENDING_DAYS 2`, `CUSTOMS_HOLD_CRITICAL_DAYS 3`,
+`RO_CRITICAL_DAYS_LATE 7`, `BER_THRESHOLD_PERCENT 70`, `OTD_TOLERANCE_DAYS {AOG 0, CRITICAL 0, ROUTINE 2}`,
+`MIN_COMPLETED_ORDERS_FOR_SCORE 3`, `REQUIRED_CHECKLIST_ITEMS 4`.
 
+## 3. Relationships, ER diagram and delete rules
 ```mermaid
 erDiagram
     SUPPLIER ||--o{ PURCHASE_ORDER : "supplierId"
     SUPPLIER ||--o{ REPAIR_ORDER : "vendorId"
-    PURCHASE_ORDER ||--|{ PURCHASE_ORDER_LINE : "embeds lines[]"
-    SPARE_PART ||--o{ PART_DOCUMENT : "embeds documents[]"
+    SUPPLIER |o..o{ SHIPMENT : "carrier = name (soft, delete guard only)"
+    PURCHASE_ORDER ||--|{ PURCHASE_ORDER_LINE : "embeds lines[1..50]"
+    SPARE_PART ||--o{ PART_DOCUMENT : "embeds documents[0..20]"
     SPARE_PART |o--o{ REPAIR_ORDER : "sparePartId (optional)"
-    PURCHASE_ORDER |o--o{ SHIPMENT : "purchaseOrderId (optional)"
-    REPAIR_ORDER |o--o{ SHIPMENT : "repairOrderId (optional)"
-    ACTIVITY_LOG_ENTRY }o--|| ANY_ENTITY : "entity + entityId (polymorphic, soft)"
-    ALERT }o--|| ANY_ENTITY : "derived at read time"
+    PURCHASE_ORDER |o--o{ SHIPMENT : "purchaseOrderId (INBOUND, xor RO)"
+    REPAIR_ORDER |o--o{ SHIPMENT : "repairOrderId (xor PO)"
+    ACTIVITY_LOG_ENTRY }o..|| ANY_ENTITY : "entity + entityId (soft, survives delete)"
 ```
+Attributes per entity: §2 tables. Alerts are computed from PO, RO and shipment rows at read time (not an entity).
 
-| On delete of | Rule | Reason |
+**Delete (ADR-0004 D2, hard delete, accepted with C1–C4):** confirm dialog shows `HARD_DELETE_NOTICE` ("A production
+system would retain this record (soft delete); this prototype deletes it permanently."). Guards (`canDelete*`):
+
+| Entity | Allowed when | Side effect |
 |---|---|---|
-| Supplier | **Blocked** while any PO or RO references it ("Supplier has N orders") | Preserves order history and scorecards |
-| PurchaseOrder | Allowed (user requirement); linked shipments get `purchaseOrderId` removed; DELETE activity written | Shipment remains a valid logistics record |
-| RepairOrder | Allowed; linked shipments get `repairOrderId` removed; linked SparePart unchanged | |
-| SparePart | Allowed; ROs referencing it get `sparePartId` removed (P/N + S/N text remain) | |
-| Shipment | Allowed; nothing references it | |
-| ActivityLogEntry | Never deleted by users (only by retention cap or "Reset demo data") | Audit integrity |
+| Supplier | no PO, no RO, no shipment with `carrier` = its name (any status) — message lists numbers, suggests Suspended (C3, F14) | — |
+| PurchaseOrder | status DRAFT or CANCELLED **and** no linked shipment (C1, V1-BR-62) | — |
+| RepairOrder | status DRAFT or CANCELLED **and** no linked shipment (C1) | — |
+| SparePart | always (warning if serialized with documents) | ROs lose `sparePartId` (P/N + S/N text stay), `updatedAt` bumped |
+| Shipment | always | — |
+| ActivityLogEntry | never by users (retention cap or Reset only) | — |
 
-All cascades run in one repository write (single `localStorage.setItem`), so state is never half-updated.
-v1 uses hard delete + audit entry; this deviates from BR-10 (soft delete) — see Open points.
+Every delete writes one DELETE entry with the business-number or `P/N S/N` snapshot (C2) in the same single write.
 
-## 4. Enumerations and display labels
-
+## 4. Enumerations and display labels (`labels.ts`, verbatim)
 | Enum | Values → label |
 |---|---|
-| SupplierType | DISTRIBUTOR Distributor · OEM OEM / manufacturer · REPAIR_STATION Repair station · LOGISTICS Logistics provider |
+| SupplierType | DISTRIBUTOR Distributor · OEM OEM / manufacturer · REPAIR_STATION Repair shop (MRO) · LOGISTICS Logistics provider |
 | SupplierApprovalStatus | PENDING Pending · APPROVED Approved · CONDITIONAL Conditional · SUSPENDED Suspended · DISQUALIFIED Disqualified |
 | Priority | AOG AOG (aircraft on ground) · CRITICAL Critical · ROUTINE Routine |
-| PoStatus | DRAFT Draft · PENDING_APPROVAL Pending approval · APPROVED Approved · SENT Sent to supplier · ACKNOWLEDGED Acknowledged · PARTIALLY_RECEIVED Partially received · RECEIVED Received · CLOSED Closed · CANCELLED Cancelled |
-| ConditionCode | NE New · NS New surplus · FN Factory new · OH Overhauled · SV Serviceable (commercial code) · RP Repaired · IT Inspected/tested · AR As removed · US Unserviceable · BER Beyond economical repair · SCR Scrap |
+| PoStatus | DRAFT Draft · SUBMITTED Submitted · ACKNOWLEDGED Acknowledged · SHIPPED Shipped · RECEIVED Received · CLOSED Closed · CANCELLED Cancelled |
+| ConditionCode ("CODE — Label") | NE New · NS New surplus · FN Factory new · OH Overhauled · SV Serviceable · RP Repaired · IT Inspected/tested · AR As removed · US Unserviceable · BER Beyond economical repair · SCR Scrap |
 | UnitOfMeasure | EA Each · SET Set · KIT Kit · L Litre · KG Kilogram · M Metre |
-| PartStatus | IN_STOCK In stock · RESERVED Reserved · INSTALLED Installed · AT_REPAIR At repair vendor · QUARANTINE Quarantine · SCRAPPED Scrapped |
-| DocumentType | FAA_8130_3 FAA 8130-3 (reference) · EASA_FORM_1 EASA Form 1 (reference) · COC Certificate of conformity (reference) · WORK_ORDER Work order / shop report · TRACE_STATEMENT Trace statement · OTHER Other |
+| PartStatus | IN_STOCK In stock · RESERVED Reserved · INSTALLED Installed · UNSERVICEABLE Unserviceable stock · AT_REPAIR At repair vendor · QUARANTINE Quarantine · QUARANTINE_SUSPECT Quarantine – suspect · SCRAPPED Scrapped |
+| DocumentType | FAA_8130_3 FAA Form 8130-3 (reference) · EASA_FORM_1 EASA Form 1 (reference) · OTHER_CAA_RELEASE Other authority release certificate (reference) · COC Certificate of conformity (reference) · WORK_ORDER Work order / shop report · TRACE_STATEMENT Trace statement · OTHER Other |
 | DocumentStatus (derived) | DOCUMENTS_COMPLETE Documents complete · DOCUMENTS_MISSING Documents missing |
 | RepairItemType | ENGINE Engine · COMPONENT Component |
-| RoStatus | DRAFT Draft · APPROVED Approved · SHIPPED_TO_VENDOR Shipped to vendor · RECEIVED_BY_VENDOR Received by vendor · UNDER_EVALUATION Under evaluation · QUOTE_RECEIVED Quote received · QUOTE_APPROVED Quote approved · IN_REPAIR In repair · AWAITING_PARTS Awaiting parts · REPAIRED_RELEASED Released by vendor · SHIPPED_BACK Shipped back · RECEIVED Received back · CLOSED Closed · BER Beyond economical repair · RETURNED_AS_IS Returned as-is · SCRAPPED Scrapped · CANCELLED Cancelled |
-| RepairOutcome | REPAIRED Repaired · OVERHAULED Overhauled · INSPECTED_TESTED Inspected/tested · NFF No fault found · BER Beyond economical repair · RETURNED_AS_IS Returned as-is · SCRAPPED Scrapped · WARRANTY Warranty repair |
+| RoStatus | DRAFT Draft · SENT_TO_VENDOR Sent to vendor · RECEIVED_BY_VENDOR Received by vendor · UNDER_EVALUATION Under evaluation · QUOTE_APPROVED Quote approved · IN_REPAIR In repair · AWAITING_PARTS Awaiting parts · COMPLETED Repair completed (vendor-reported) · RETURNED Received back from vendor · RETURNED_AS_IS Returned as-is (not repaired) · BER Beyond economical repair · SCRAPPED Scrapped · CANCELLED Cancelled |
+| RepairOutcome | REPAIRED Repaired · OVERHAULED Overhauled · INSPECTED_TESTED Inspected/tested · MODIFIED Modified · NFF No fault found · BER Beyond economical repair · RETURNED_AS_IS Returned as-is · SCRAPPED Scrapped |
 | ShipmentDirection | INBOUND Inbound · OUTBOUND Outbound |
 | ShipmentMode | AIR_EXPRESS Air express (courier) · AIR_NFO Airline counter-to-counter / NFO · AIR_FREIGHT Air freight · ON_BOARD_COURIER On-board courier · ROAD Road · SEA Sea |
 | ShipmentReason | PURCHASE Purchase · REPAIR Repair and return · RETURN_AFTER_REPAIR Return after repair · EXCHANGE_CORE Exchange core · WARRANTY Warranty · LOAN Loan · OTHER Other |
-| ShipmentStatus | BOOKED Booked · PICKED_UP Picked up · IN_TRANSIT In transit · ARRIVED Arrived · DELIVERED Delivered · EXCEPTION Exception · CANCELLED Cancelled |
-| CustomsStatus | NOT_REQUIRED Not required · PENDING Pending · HELD Held · RELEASED Released |
-| Incoterm | EXW · FCA · CPT · CIP · DAP · DPU · DDP · FAS · FOB · CFR · CIF (Incoterms® 2020 codes as labels) |
+| ShipmentStatus | BOOKED Booked · IN_TRANSIT In transit · AT_CUSTOMS At customs · CUSTOMS_HOLD Customs hold · EXCEPTION Exception · DELIVERED Delivered · CANCELLED Cancelled |
+| CustomsStatus | NOT_REQUIRED Not required · PENDING Pending · HELD Held · RELEASED Released by customs |
+| Incoterm | EXW · FCA · CPT · CIP · DAP · DPU · DDP · FAS · FOB · CFR · CIF (code = label) |
 | EntityType | SUPPLIER Supplier · PURCHASE_ORDER Purchase order · SPARE_PART Spare part · REPAIR_ORDER Repair order · SHIPMENT Shipment |
 | ActivityAction | CREATE Created · UPDATE Updated · DELETE Deleted · STATUS_CHANGE Status changed |
 | AlertSeverity | CRITICAL Critical · WARNING Warning · INFO Info |
-| AlertType | PO_OVERDUE PO delivery overdue · PO_DUE_SOON PO delivery due soon · RO_OVERDUE Repair overdue · RO_DUE_SOON Repair due soon · RO_QUOTE_PENDING Repair quote awaiting approval · SHIPMENT_OVERDUE Shipment overdue · SHIPMENT_DUE_SOON Shipment due soon · CUSTOMS_HOLD Customs hold |
+| AlertType | PO_OVERDUE PO delivery overdue · PO_DUE_SOON PO delivery due soon · RO_OVERDUE Repair overdue · RO_DUE_SOON Repair due soon · RO_QUOTE_PENDING Repair quote awaiting decision · SHIPMENT_OVERDUE Shipment overdue · SHIPMENT_DUE_SOON Shipment due soon · CUSTOMS_HOLD Customs hold |
 
-Wording check: no label states or implies airworthiness, eligibility or release for flight; release-document types
-are labelled "(reference)" because AeroTrack only records their numbers.
+Fixed strings (FD-1..FD-8) live in `labels.ts` (`DISCLAIMER_TEXT`, `DOCUMENT_STATUS_TOOLTIP`, `CONDITION_HELPER_TEXT`,
+`SUPPLIER_APPROVAL_TOOLTIP`, `VERIFICATION_HINT`, …); `FORBIDDEN_WORDING` is the guardrail scan list. No label states
+or implies airworthiness, eligibility or a release; release-document types carry "(reference)".
 
-## 5. Persistence layout and migration
+## 5. Persistence layout, load validation and migration
+Keys: **`aerotrack:db`** = `JSON.stringify(DbState)`; **`aerotrack:db:backup`** = raw previous value, written before an
+overwrite caused by corruption or dropped records; `aerotrack:theme` = UI theme (`lib/theme.ts`, not domain data, kept on Reset).
+`DbState = { schemaVersion: number (SCHEMA_VERSION = 1); seededAt: IsoDateTime; suppliers[]; purchaseOrders[]; spareParts[]; repairOrders[]; shipments[]; activity[] }`.
+**Load (`loadState`, SEC-04/05):**
+1. Key missing → `generateSeed(today)`, save, no notice.
+2. JSON parse error, non-object, non-integer `schemaVersion`, `schemaVersion` < 1 or > current, invalid `seededAt`, or a
+   missing collection array → backup raw, reseed, notice **DATA_RESET**.
+3. `schemaVersion` < current → apply `MIGRATIONS[n]` (n → n+1; empty in v1); missing or throwing migration → as step 2.
+4. Per record, in dependency order suppliers → spareParts → purchaseOrders → repairOrders → shipments:
+   `normalizeRecord` (known keys only, so prototype-polluting or unknown keys are dropped) → base check (id string
+   1–60, unique across all collections; ISO `createdAt`/`updatedAt`) → full validator with references checked against
+   already-accepted records. Activity entries: `pickActivityEntry` + `validateActivityEntry`; kept newest 500.
+5. Any record dropped → backup raw, save repaired state, notice **RECORDS_DROPPED** with `droppedCount`.
 
-Single key **`aerotrack:v1`**, value `JSON.stringify(PersistedState)`:
-```ts
-interface PersistedState {
-  schemaVersion: number;      // 1 for this document
-  seededAt: IsoDateTime;      // when seed was generated; "today" anchor for relative seed dates
-  suppliers: Supplier[]; purchaseOrders: PurchaseOrder[]; spareParts: SparePart[];
-  repairOrders: RepairOrder[]; shipments: Shipment[]; activity: ActivityLogEntry[];
-}
-```
-- **Load:** key missing → generate seed (§7) and save. Parse error, failed validation, or `schemaVersion` > current →
-  copy raw value to `aerotrack:v1:backup` and show a "Data could not be loaded — Reset demo data" notice (never
-  silently discard). `schemaVersion` < current → apply `migrations[n]` (pure `(s) => s`, n → n+1) in order, then save.
-- **Write:** repository mutates an in-memory copy, validates, appends activity, then writes the whole object once.
-- **Reset demo data:** removes the key and re-seeds with a fresh `today` anchor.
-- Theme preference is UI state, stored separately under `aerotrack:theme` (not part of the domain state).
-- Size: ~100 records + 500 activity entries ≈ < 300 KB, well under the ~5 MB browser quota.
-- Migration rules: forward-only; every enum change bumps `schemaVersion` and updates the seed; key name stays
-  `aerotrack:v1` for the whole v1 line.
+localStorage unavailable → in-memory store, notice **STORAGE_UNAVAILABLE**. **Write:** build next state immutably,
+validate, append activity, one `setItem`; on failure `StorageError` and in-memory state unchanged. Other tabs: `storage`
+event reloads through the same path. **Reset demo data** reseeds with the current date (activity reset).
+**Export:** JSON download `{ notice, exportedAt, …state }`; no import in v1 (SEC-11).
+Migration rules: forward-only; any enum or field change bumps `SCHEMA_VERSION`, adds `MIGRATIONS[n]` and updates the
+seed; key name stays `aerotrack:db`. Size ≈ 115 records + ≤ 500 activity ≈ < 300 KB.
 
-## 6. KPI field mapping (dashboard)
-
-| KPI | Computation (fields) | Notes |
+## 6. KPI field mapping (`lib/kpi.ts`, `domain/rules.ts`)
+| KPI | Computation (fields) | Source |
 |---|---|---|
-| Total purchase orders | count(purchaseOrders where status ≠ CANCELLED) | Filterable by orderDate range |
-| Open repair orders | count(repairOrders where status ∉ concluded set §2.4 and ≠ DRAFT) | DRAFT shown separately |
-| Overdue deliveries | count(PO_OVERDUE alerts) — PO status open, no actualDeliveryDate, promisedDeliveryDate < today | Shipments overdue shown in Alerts, not double-counted |
-| Procurement spend (USD) | Σ poTotal(po) for status ∈ {APPROVED … CLOSED}, by orderDate month/supplier | Committed spend incl. shippingCost; repair spend = Σ RO finalCost (separate series) |
-| Average repair TAT (days) | mean(completedDate − vendorReceivedDate) over ROs with both dates; split ENGINE/COMPONENT | docs/07 Shop TAT. Secondary: excl. customer delay = − (quoteApprovedDate − quoteReceivedDate); Total TAT = returnedDate − removalDate |
-| Supplier on-time delivery % | per supplier: count(POs with actualDeliveryDate ≤ promisedDeliveryDate + tol) / count(POs with actualDeliveryDate); tol = 0 d AOG, 2 d otherwise | docs/07 OTD at PO (not line) level in v1 |
-| Supplier scorecard extras | % ROs within contracted TAT (shop TAT excl. delay ≤ contractedTatDays), avg days late, qualityRating | Inputs for Ingrid's performance page |
+| Total purchase orders | count(all POs); sub-line excl. CANCELLED | dashboard |
+| Open repair orders | count(RO status ∈ DRAFT … COMPLETED) (`isRoOpen`) | COMPLETED stays open (unit not back) |
+| Overdue deliveries | overdue POs (open delivery statuses, promisedDeliveryDate < today) + overdue shipments not linked to an overdue PO | D10 |
+| Procurement spend (USD) | Σ `poTotal` (lines + shippingCost) for SUBMITTED, ACKNOWLEDGED, SHIPPED, RECEIVED, CLOSED; monthly by `orderDate` | D3, F3 |
+| Avg repair TAT (dashboard) | mean(returnedDate − sentDate) over RETURNED ROs, 1 dp; split ENGINE / COMPONENT | D6, D11 |
+| Shop TAT / customer delay / excl. delay | completedDate − vendorReceivedDate / quoteApprovedDate − quoteReceivedDate / difference of the two (supplier panel: mean over COMPLETED/RETURNED) | docs/07 |
+| Total TAT | returnedDate − (removalDate, else sentDate; label names which) | repair R-answer |
+| Supplier OTD % | RECEIVED/CLOSED POs with actualDeliveryDate ≤ originalPromisedDate + tolerance (AOG 0, CRITICAL 0, ROUTINE 2) / those POs | F6, F7 |
+| Supplier score | weighted OTD 40 / TAT 30 / quality 30, re-normalised; TAT score = min(100, contracted / avg shop TAT excl. delay × 100); quality = (rating − 1)/4 × 100; grades A ≥ 90, B ≥ 75, C ≥ 60; "Insufficient data" < 3 completed orders (RECEIVED/CLOSED POs + RETURNED ROs) or < 2 components | D5, F9 |
+| BER suggestion | quotedCost ≥ 70 % of a user-entered reference value — suggestion only | D-20 |
 
-docs/11 check (date granularity): Shop TAT 2026-03-09 → 04-01 = **23 d** ✔; Total TAT 03-02 → 04-07 = **36 d** ✔;
-quote delay 03-13 → 03-18 = 5 d (docs/11: 4.7 d with times), so Shop TAT excl. delay = 18 d (docs/11: 18.3 d) —
-accepted v1 rounding `[ASSUMPTION]`; still "within contract 21 d".
+docs/11 check (D11 calendar days, unit-tested): Shop TAT 03-09 → 04-01 = **23 d**; customer delay 03-13 → 03-18 =
+**5 d**; excl. delay **18 d** (≤ contract 21 d); Total TAT 03-02 → 04-07 = **36 d**; door-to-door 03-05 → 04-07 =
+**33 d**; PO-26-0318 total **38,350.00**. Not computable in v1 (no entity): AOG response, PO cycle time from requirement,
+receiving rejection and documentation error rates, OTIF — see §8.
 
-## 7. Synthetic seed-data specification
-
+## 7. Synthetic seed-data specification (`generateSeed(today, nowIso?)`)
 ### 7.1 Generation rules
-- Deterministic: PRNG `mulberry32(20260302)`; ids `<prefix>_seed<NNNN>` (scenario records use fixed ids, e.g.
-  `ro_scn0127`). Same `today` ⇒ byte-identical seed.
-- Dates: **relative records** use `today ± offset` (offsets below) so overdue, due-soon and completed items always
-  exist. **docs/11 scenario records keep their absolute 2026 dates** (exact reproduction; they are history).
-- Generated numbers start at `-0001` per prefix with YY of their orderDate/sentDate/shipDate; scenario numbers
-  (PO-26-0318, RO-26-0127, SH-26-0101/0109/0144) are fixed and never collide.
-- Naming: P/N `SYN-<FAM>-NNNNN-NN`, S/N `SYN-<FAM>-NNNN`, lots `LOT-SYN-YYYYMM-NN`, aircraft `XX-SYN01…XX-SYN12`,
-  docs `SYN-8130-NNNNN` / `SYN-F1-NNNNN` / `SYN-COC-NNNNN` / `SYN-WO-NNNNN` / `SYN-TS-NNNNN`, AWB `000-SYNNNNNN`,
-  emails `first.l@example.com`, company names end "(fictional)". Real IATA codes allowed (IST, FRA, MIA, IAH, LHR,
-  CDG, SIN, AMS). Families: HP hydraulics, FCV valves, AVN avionics, LG landing gear, ENG engines, APU, BRK brakes, SEAL
-  consumables. Prices plausible, invented (consumables 15–900; rotables 4,000–90,000; engine repairs 0.8–4.5 M).
+- Deterministic: PRNG `mulberry32(20260302)`; same `today` ⇒ identical output. Requires `today ≥ 2026-04-07`
+  (`SEED_MIN_TODAY`). `seededAt` = `nowIso` or `today T08:00Z`.
+- Ids: generated `<prefix>_seed<NNNN>`; scenario ids fixed (`po_scn0318`, `pol_scn0318a`, `ro_scn0127`, `sp_scn1187`,
+  `sp_scn2290`, `sh_scn0101/0109/0144`, `doc_scn0001…0003`).
+- Dates: relative records use `today ± offset` (overdue, due-soon and history always exist); docs/11 scenario records
+  keep absolute 2026 dates. Generated numbers skip PO-26-0318, RO-26-0127 and SH-26-0101/0109/0144.
+- Naming: P/N `SYN-<FAM>-NNNNN-NN` (HP, FCV, AVN, LG, BRK, APU, SEAL, ENG), S/N `SYN-<FAM>-NNNN`, lots
+  `LOT-SYN-YYYYMM-NN`, aircraft `XX-SYN03/07/11`, docs `SYN-8130-` / `SYN-F1-` / `SYN-COC-` / `SYN-WO-`, AWB
+  `000-SYNNNNNN`, emails `first.l@example.com`, supplier and carrier names end "(fictional)". Real IATA codes only for
+  places. Scrapped records note "mutilation reference (user-entered)" (D-23). Seed text passes `FORBIDDEN_WORDING`.
+  Carriers: only Bluewing Air Logistics BV (fictional) (SUP-0009) and Skyline Express Cargo Ltd (fictional) (SUP-0011).
 
-### 7.2 docs/11 scenario records (must match exactly)
+### 7.2 docs/11 scenario records
 | Record | Key values |
 |---|---|
-| SUP-0001 Mainline Aero Parts GmbH (fictional) | DISTRIBUTOR, DE, APPROVED, "ASA-100; AS9120 (synthetic)", contact Lena Vogt `lena.v@example.com` |
-| SUP-0002 Atlantic Rotables Exchange Inc. (fictional) | DISTRIBUTOR, US, APPROVED |
-| SUP-0003 QuickParts Trading (fictional) | DISTRIBUTOR, GB, CONDITIONAL, approvalNotes "Consumables only" |
-| SUP-0004 Gulf Coast Hydraulics Repair LLC (fictional) | REPAIR_STATION, US, APPROVED, "FAA Part 145; EASA Part-145 (synthetic)", contractedTatDays 21 |
-| PO-26-0318 | SUP-0001, AOG, RECEIVED, order 2026-03-02, promised 2026-03-03, actual 2026-03-03, 1 × SYN-HP-30421-03 "Engine-driven hydraulic pump" OH @ 36,900.00, shippingCost 1,450.00 (total 38,350.00), aircraftRef XX-SYN07 |
-| RO-26-0127 | COMPONENT, SYN-HP-30421-03 / SYN-HP-1187, vendor SUP-0004, CLOSED, priority ROUTINE (the AOG was resolved by the purchase), workscope "Repair/overhaul as required per CMM", removalReason "Low output pressure — fault confirmed", removal 03-02, sent 03-05, vendorReceived 03-09, quoteReceived 03-13, quoteApproved 03-18, expected 03-30, completed 04-01, returned 04-07, contractedTat 21, estimated 16,000.00, quoted 14,700.00, final 14,700.00, outcome OVERHAULED, aircraftRef XX-SYN07 |
-| SH-26-0101 | INBOUND, AIR_NFO, PURCHASE, Frankfurt (FRA) → Istanbul (IST), AWB 000-SYN00101, ship 03-02, expected 03-03, actual 03-03, DELIVERED, customs RELEASED, FCA Frankfurt, declared 36,900.00, DG no, → PO-26-0318 |
-| SH-26-0109 | OUTBOUND, AIR_FREIGHT, REPAIR, Istanbul (IST) → Houston (IAH), ship 03-05, expected 03-08, actual 03-09, DELIVERED, customs RELEASED (notes: hold 03-07 → 03-09 "civil aircraft certification statement missing on commercial invoice"), declared 12,000.00, exportClassification "ECCN 9A991 (user-entered)", screeningRef SCR-26-0451, DG no, → RO-26-0127 |
-| SH-26-0144 | INBOUND, AIR_FREIGHT, RETURN_AFTER_REPAIR, Houston (IAH) → Istanbul (IST), ship 04-02, expected 04-06, actual 04-06, DELIVERED, RELEASED, → RO-26-0127 |
-| Spare part SYN-HP-1187 | SYN-HP-30421-03, serialized, ATA 29, OH, IN_STOCK, IST-R-04-B, docs FAA_8130_3 SYN-8130-55190 (2026-04-01) + WORK_ORDER SYN-WO-55190, unitCost 14,700.00 |
-| Spare part SYN-HP-2290 | SYN-HP-30421-03, serialized, ATA 29, OH, INSTALLED, aircraftRef XX-SYN07, doc EASA_FORM_1 SYN-F1-77812, unitCost 36,900.00 |
+| SUP-0001 Mainline Aero Parts GmbH (fictional) | DISTRIBUTOR, DE, APPROVED, "ASA-100; AS9120 (synthetic)", Lena Vogt `lena.v@example.com` |
+| SUP-0004 Bayou Fluid Power Overhaul LLC (fictional) | REPAIR_STATION, US Houston, APPROVED, "FAA Part 145; EASA Part-145 (synthetic)", TAT 21 — renamed from docs/11 per D-07 |
+| PO-26-0318 | SUP-0001, AOG, RECEIVED, order 03-02, promised = original = actual 03-03, 1 × SYN-HP-30421-03 OH @ 36,900.00, shipping 1,450.00 (total 38,350.00), XX-SYN07, submitted/acknowledged/shipped/received timestamps |
+| RO-26-0127 | COMPONENT SYN-HP-30421-03 / SYN-HP-1187, vendor SUP-0004, **RETURNED**, ROUTINE, removal 03-02, sent 03-05, vendorReceived 03-09, quoteReceived 03-13, quoteApproved 03-18, expected 03-30, completed 04-01, returned 04-07, TAT 21, est 16,000 / quoted 14,700 / final 14,700, OVERHAULED, XX-SYN07, linked `sp_scn1187` |
+| SH-26-0101 | INBOUND AIR_NFO PURCHASE FRA → IST, 000-SYN00101, 03-02 → 03-03, DELIVERED, RELEASED, FCA Frankfurt, 36,900, → PO-26-0318 |
+| SH-26-0109 | OUTBOUND AIR_FREIGHT REPAIR IST → IAH, 03-05 → expected 03-08, actual 03-09, DELIVERED, RELEASED; hold reason + `customsHeldAt` 03-07, `customsReleasedAt` 03-09; "ECCN 9A991 (user-entered)", SCR-26-0451, INV-SYN-0109, DAP Houston, 12,000, → RO-26-0127 |
+| SH-26-0144 | INBOUND AIR_FREIGHT RETURN_AFTER_REPAIR IAH → IST, 04-02 → 04-06, DELIVERED, RELEASED, DAP Istanbul, → RO-26-0127 |
+| Part SYN-HP-1187 | serialized, ATA 29, OH, IN_STOCK, IST-R-04-B, FAA_8130_3 SYN-8130-55190 (04-01) + WORK_ORDER SYN-WO-55190, 14,700 |
+| Part SYN-HP-2290 | serialized, ATA 29, OH, INSTALLED XX-SYN07, EASA_FORM_1 SYN-F1-77812 (03-03), 36,900 |
 
-Activity seed includes the docs/11 §6 audit lines as STATUS_CHANGE entries with their exact timestamps.
-
-### 7.3 Other suppliers (6)
-SUP-0005 Kestrel Turbine Services Ltd (fictional) REPAIR_STATION GB, engines, TAT 90 · SUP-0006 Anatolia Avionics
-Repair A.Ş. (fictional) REPAIR_STATION TR, TAT 14 · SUP-0007 Lumen Aerostructures SAS (fictional) OEM FR, TAT 30 ·
-SUP-0008 Tidewater Aero Supply Pte. Ltd. (fictional) DISTRIBUTOR SG, **PENDING** · SUP-0009 Bluewing Air Logistics BV
-(fictional) LOGISTICS NL · SUP-0010 Cobalt Precision Bearings Inc. (fictional) OEM US, **SUSPENDED** (demonstrates
-BR-02 override). qualityRating spread 2–5.
-
-### 7.4 Counts and status/date mix (offsets in days from today; d = today)
-| Collection | Count | Mix (status × date offset) |
+### 7.3 Actual counts (verified by running `generateSeed('2026-11-30')`)
+| Collection | Count | Mix |
 |---|---|---|
-| Suppliers | 10 | 7 APPROVED, 1 CONDITIONAL, 1 PENDING, 1 SUSPENDED |
-| Purchase orders | 25 (24 + PO-26-0318) | DRAFT 2 · PENDING_APPROVAL 2 · APPROVED 2 (promised d+20/d+30) · SENT 3 (d+10, d+14, **d+5**) · ACKNOWLEDGED 5 (**overdue d−3 AOG, d−9, d−15**; **due d+2, d+6**) · PARTIALLY_RECEIVED 1 (**d−5**, received 1 of 4) · RECEIVED 6 (incl. scenario; 2 late: actual = promised +4/+6) · CLOSED 3 · CANCELLED 1. Priority: 3 AOG, 5 CRITICAL, 17 ROUTINE. orderDate d−120…d−1; 1–4 lines each; ≥ 1 PO per non-LOGISTICS supplier except SUP-0010 (only a DRAFT with override reason) |
-| Spare parts | 30 | IN_STOCK 13 · RESERVED 3 · INSTALLED 3 (XX-SYN03/07/11) · AT_REPAIR 6 (= open component ROs) · QUARANTINE 3 (2 "Documents missing", 1 "Suspect — paperwork inconsistent, referred to Quality") · SCRAPPED 2. 8 non-serialized consumables with lots, qty 5–200. All IN_STOCK/RESERVED have a release/CoC reference |
-| Repair orders | 15 (11 COMPONENT + 4 ENGINE) | DRAFT 1 · APPROVED 1 · SHIPPED_TO_VENDOR 1 · RECEIVED_BY_VENDOR 1 · UNDER_EVALUATION 1 (ENGINE) · QUOTE_RECEIVED 1 (quoteReceived **d−4** → quote-pending alert) · IN_REPAIR 2 (ENGINE expected **d+5**; COMPONENT **d−6** overdue) · AWAITING_PARTS 1 (ENGINE, **d−12** overdue) · REPAIRED_RELEASED 1 · SHIPPED_BACK 1 · CLOSED 3 (scenario; ENGINE shop TAT 96 d vs 90; COMPONENT 12 d vs 14) · BER 1 (quoted ≥ 70 % of unitCost, outcome BER). One COMPONENT RO **due d+3** |
-| Shipments | 15 (12 + 3 scenario) | BOOKED 2 (ship d+1, **due d+4**) · PICKED_UP 1 · IN_TRANSIT 3 (1 **overdue d−2**) · ARRIVED 2 (1 customs **HELD** "Commercial invoice value query", 1 PENDING) · DELIVERED 3 (1 late) + 3 scenario · EXCEPTION 1 ("Packaging damage reported"). 7 linked to POs, 5 to ROs; 1 ENGINE shipment ROAD, isDangerousGoods true, dgDeclarationRef "SYN-DGD-00012 (user-entered)"; 9 international |
-| Activity | ~120 | 1 CREATE per record at its createdAt + STATUS_CHANGE trail for the scenario RO and 10 other records |
+| Suppliers | **11** | APPROVED 8 · CONDITIONAL 1 (SUP-0003 "Consumables only") · PENDING 1 (SUP-0008) · SUSPENDED 1 (SUP-0010) · DISQUALIFIED 0. DISTRIBUTOR 4 · REPAIR_STATION 3 · OEM 2 · LOGISTICS 2 |
+| Purchase orders | **29** | DRAFT 3 · SUBMITTED 4 · ACKNOWLEDGED 5 (overdue d−3 AOG, d−9, d−15; due d+2, d+6) · SHIPPED 3 (d−5 overdue, d+1 AOG, d+12) · RECEIVED 6 (incl. scenario; 2 late +4/+6) · CLOSED 7 · CANCELLED 1. AOG 3 · CRITICAL 5 · ROUTINE 21 |
+| Spare parts | **32** | IN_STOCK 12 · RESERVED 3 · INSTALLED 3 · UNSERVICEABLE 2 · AT_REPAIR 6 · QUARANTINE 3 · QUARANTINE_SUSPECT 1 · SCRAPPED 2. Serialized 24, lots 8 |
+| Repair orders | **21** | 17 COMPONENT + 4 ENGINE; DRAFT 1 · SENT_TO_VENDOR 1 · RECEIVED_BY_VENDOR 1 · UNDER_EVALUATION 2 (one with quote d−4 → AL-09) · QUOTE_APPROVED 1 · IN_REPAIR 2 (AOG d−6 overdue; engine d+5) · AWAITING_PARTS 1 (engine, overdue) · COMPLETED 1 · RETURNED 7 · BER 1 · SCRAPPED 1 · RETURNED_AS_IS 1 · CANCELLED 1. Vendors SUP-0004/5/6 only |
+| Shipments | **16** | BOOKED 2 · IN_TRANSIT 3 (1 overdue) · AT_CUSTOMS 1 · CUSTOMS_HOLD 2 (> 3 d critical, < 3 d warning) · EXCEPTION 1 · DELIVERED 6 (incl. 3 scenario) · CANCELLED 1. INBOUND 10 / OUTBOUND 6; international 14; 6 PO-linked, 8 RO-linked; DG 2 (engine ROAD, "SYN-DGD-00012 (user-entered)") |
+| Activity | **175** | CREATE 109 + STATUS_CHANGE 66 (DRAFT/BOOKED → current per record + 7-step RO-26-0127 trail with docs/11 times) |
+| Alerts at that date | 25 | every AlertType and all three severities occur |
 
-Seed invariants (unit-tested): every alert type in §2.7 occurs ≥ 1×; every enum value of PoStatus, RoStatus,
-ShipmentStatus, PartStatus appears ≥ 1×; all records pass validators; KPI functions return the docs/11 values for
-the scenario records.
+Seed invariants (`seed.test.ts`): every record passes its validator with uniqueness and references (also for other
+dates); deterministic; ids unique; every PO, RO, shipment and part status and every approval status except DISQUALIFIED
+appears; every alert type appears; docs/11 values 23 / 18 / 36 d and 38,350.00; synthetic naming and forbidden-word
+scan; ≥ 4 suppliers with a score basis and ≥ 1 insufficient; carrier suppliers are delete-blocked; activity ≤ 500, sorted.
 
 ## 8. Future Postgres mapping (v2, Supabase)
+| v1 | v2 table / column |
+|---|---|
+| `purchaseOrders` + `lines[]` | `purchase_orders`, `purchase_order_lines` (+ `received_quantity`, `promised_date` per line) |
+| `spareParts` | `inventory_units` + `unit_events` (append-only history) |
+| `documents[]` | `documents` + polymorphic `document_links(document_id, entity, entity_id)`; add P/N, S/N, qty for match check (DATA_MISMATCH) |
+| `suppliers`, `repairOrders`, `shipments` | `suppliers` (+ `approval_events`); `repair_orders` (or `orders(type)` + `repair_details`, Viktor's ADR); `shipments` + `shipment_events`, `compliance_checklist_items` |
+| `activity` | append-only `audit_log(entity, entity_id, action, actor_id, at, diff jsonb)`, unbounded |
+| new | `requirements`, `rfqs`, `quotes`, `receipts`, `invoices` → AOG response, PO cycle time, OTIF, receiving KPIs |
 
-Tables plural snake_case (`suppliers`, `purchase_orders`, `purchase_order_lines`, `spare_parts` → `inventory_units`,
-`documents` + `document_links`, `repair_orders`, `shipments`, `audit_log`); PK `uuid` (`id`), v1 ids kept in
-`legacy_id` for import; `IsoDate` → `date`, `IsoDateTime` → `timestamptz` UTC; money → `numeric(14,2)` + `currency`
-(+ `fx_rate`, `fx_rate_at`); enums → check constraints; add `organization_id`, `created_by`, `updated_by`,
-`deleted_at` (soft delete, BR-10); per-status `<event>_at` timestamps and `unit_events` per docs/10 §6; RLS per
-organization. RO may fold into `orders(type)` + `repair_details` — decision for Viktor's ADR.
+Types: PK `uuid id` (v1 id kept in `legacy_id`); `IsoDate` → `date`; `IsoDateTime` → `timestamptz` UTC; money →
+`numeric(14,2)` + `currency` (+ `fx_rate`, `fx_rate_at`); enums → check constraints, values unchanged; column names
+snake_case of v1 fields (`promised_delivery_date`, `vendor_received_date`, `customs_held_at`). Add `organization_id`,
+`created_by`, `updated_by`, `deleted_at`, `deleted_by` (soft delete, BR-10 replaces v1 hard delete); business numbers
+unique per organization; settings table for thresholds and weights (`settings(organization_id, key, value jsonb)`);
+transitions in one DB transaction (guard → status → `<event>_at` → audit); RLS per organization.
 
-## 9. Open points
-- BR-10: v1 hard delete (user requirement "delete POs") vs no-hard-delete rule → Priya/Harald to confirm.
-- Should user-entered P/Ns be forced to the `SYN-` prefix (guardrail) or only recommended? → Harald.
-- "Overdue deliveries" KPI scope (POs only vs POs + shipments) → Ingrid/Priya.
+## 9. Changes since review (T4 draft → as-built)
+| Area | Change | Driver |
+|---|---|---|
+| Storage | key `aerotrack:v1` → `aerotrack:db`, backup `aerotrack:db:backup`; per-record load validation and three notices | D9, SEC-04/05 |
+| PO | statuses → BA set (PENDING_APPROVAL, APPROVED, SENT, PARTIALLY_RECEIVED removed; SUBMITTED, SHIPPED added); `receivedQuantity`, `supplierOverrideReason` removed; `originalPromisedDate`, six `…At` timestamps, `cancelReason` added | D1, F1, F6, F11 |
+| RO | statuses → BA set + RETURNED_AS_IS (old release-wording status → COMPLETED; SHIPPED_BACK, RECEIVED, CLOSED, APPROVED, QUOTE_RECEIVED removed); `closedDate`, `closeReason`, `isWarrantyClaim` added; WARRANTY outcome → flag; MODIFIED outcome added; `removalReason` optional | D1, D-04, D-12, D-13, R1 |
+| Shipment | statuses → BA set (PICKED_UP, ARRIVED removed; AT_CUSTOMS, CUSTOMS_HOLD added); `invoiceRef`, six `…At`, `exceptionNote`, `cancelReason` added; checklist gates `depart` for OUTBOUND international only; tracking optional while BOOKED | D-06, logistics 1–7 |
+| Part | `UNSERVICEABLE`, `QUARANTINE_SUSPECT` statuses; stockable-condition rule; `issuer` on documents; `OTHER_CAA_RELEASE` type; COC counts only for non-serialized | FD-2, FD-3, FD-6, D-08–D-10 |
+| Supplier, guardrails | `qualityRating` optional; name must end "(fictional)"; DISQUALIFIED blocks like SUSPENDED; SYN- P/N enforced; all labels per FD-1..FD-8 ("Repair shop (MRO)", "Released by customs") | F9, F11, D-07, FD-7, FD-8, D-19 |
+| Delete | unlink cascade for PO/RO replaced by guards (DRAFT/CANCELLED, no linked shipment); supplier also blocked by carrier name | C1–C3, logistics 17 |
+| KPIs | spend statuses D3; avg TAT = returned − sent (D6); overdue = POs + unlinked shipments (D10); OTD on `originalPromisedDate`; score per D5 | ADR-0004 |
+| Seed | 11 suppliers (SUP-0004 renamed, SUP-0011 carrier), 29 POs, 32 parts, 21 ROs, 16 shipments, 175 activity; scenario hold has real timestamps | D-07, R3, logistics 14–15 |
+
+## 10. Open points
+- **Contact email domain not enforced** by `validateSupplier` (format only), although FD-8 states `@example.com|org`
+  "stay enforced". Seed complies; user input does not. → Diego (fix) / Harald (confirm).
+- Review MUSTs not applied by orchestrator decision (T10 handoff §11) but not yet recorded in an ADR: F2
+  PARTIALLY_RECEIVED + `receivedQuantity`; F13 BROKER / EXCHANGE_PROVIDER types; F6 "OTD on the date confirmed at
+  acknowledgement / revised n times" (v1 uses the promise at submit); R2 QUOTE_RECEIVED as a status. → Maya (ADR-0005).
+- F5: `incoterm` is not on the PO (shipment only). → Sofia/Priya.
+- Open-RO count includes DRAFT (repair review R13 suggested excluding it). → Ingrid/Kenji.

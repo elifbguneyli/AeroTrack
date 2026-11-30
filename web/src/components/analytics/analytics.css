@@ -1,0 +1,27 @@
+/* Analytics components: tokens only, works in light and dark themes. */
+.dash-grid { display: grid; gap: var(--space-4); grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: var(--space-4); }
+@media (max-width: 899px) { .dash-grid { grid-template-columns: 1fr; } }
+.dash-section { margin-top: var(--space-4); display: flex; flex-direction: column; gap: var(--space-4); }
+.dash-asof { font-size: var(--fs-xs); color: var(--text-muted); margin-top: var(--space-2); }
+.chart-card { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; min-width: 0; }
+.chart-card-head { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.chart-card-head h2 { font-size: var(--fs-lg); }
+.chart-card figcaption { font-size: var(--fs-sm); color: var(--text-muted); }
+.chart-box { width: 100%; min-width: 0; }
+.chart-box .recharts-text, .chart-box text { fill: var(--text-muted); font-size: 12px; }
+.chart-data { overflow-x: auto; }
+.chart-data table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.chart-data caption { text-align: left; font-size: var(--fs-xs); color: var(--text-muted); padding-bottom: var(--space-1); }
+.chart-data th, .chart-data td { text-align: left; padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border); }
+.chart-data td.num, .chart-data th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.chart-tooltip { background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); box-shadow: var(--shadow-2); font-size: var(--fs-sm); max-width: 260px; }
+.chart-tooltip strong { display: block; }
+.chart-tooltip .def { color: var(--text-muted); font-size: var(--fs-xs); }
+.alert-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.alert-list li { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; padding-bottom: var(--space-2); border-bottom: 1px solid var(--border); }
+.alert-list li:last-child { border-bottom: 0; }
+.alert-list a { color: var(--text); }
+.panel-note { font-size: var(--fs-xs); color: var(--text-muted); }
+.panel-def { font-size: var(--fs-sm); background: var(--surface-2); border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-3); }
+.score-cell { display: inline-flex; gap: var(--space-2); align-items: center; }
+.dash-mt { margin-top: var(--space-4); }
