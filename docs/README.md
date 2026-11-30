@@ -47,6 +47,16 @@ Every file uses the same tags so agents can tell facts from design choices:
 | 12 | [12-glossary.md](12-glossary.md) | Glossary of aviation supply-chain and MRO terms and acronyms |
 | 13 | [13-sources.md](13-sources.md) | Consolidated source list with verification status |
 
+## AI development team documentation
+
+| File | Topic |
+|---|---|
+| [expert-roster.md](expert-roster.md) | The 18 expert agents: roles, deliverables, models, collaboration |
+| [agent-brains.md](agent-brains.md) | How each agent's prompt, skills, knowledge and memory are built |
+| [skills-matrix.md](skills-matrix.md) | The 25 shared skills and which agent preloads which |
+| [how-to-talk-to-your-experts.md](how-to-talk-to-your-experts.md) | Usage guide with example prompts |
+| [agent-changelog.md](agent-changelog.md) | History of agent and skill changes |
+
 ## Key takeaways for the agent team
 
 1. **The paperwork is part of the part.** In aviation, a physical part without acceptable traceability documents
