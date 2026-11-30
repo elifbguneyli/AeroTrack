@@ -1,6 +1,7 @@
 import { Route, Routes } from 'react-router-dom';
 import { AppShell } from './components/AppShell';
 import { ToastProvider } from './components/ToastProvider';
+import { useAlerts } from './hooks';
 import { ThemeProvider } from './theme/ThemeProvider';
 import AlertsPage from './pages/AlertsPage';
 import DashboardPage from './pages/DashboardPage';
@@ -15,11 +16,13 @@ import SuppliersPage from './pages/SuppliersPage';
 
 /** Route table (architecture section 7). The router itself lives in main.tsx so tests can use MemoryRouter. */
 export default function App() {
+  const alerts = useAlerts();
+  const alertHasHigh = alerts.some((a) => a.severity === 'CRITICAL');
   return (
     <ThemeProvider>
       <ToastProvider>
         <Routes>
-          <Route element={<AppShell />}>
+          <Route element={<AppShell alertCount={alerts.length} alertHasHigh={alertHasHigh} />}>
             <Route index element={<DashboardPage />} />
             <Route path="procurement/*" element={<ProcurementPage />} />
             <Route path="parts/*" element={<PartsPage />} />

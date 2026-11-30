@@ -4,6 +4,7 @@ import { Menu, Plane } from 'lucide-react';
 import { DisclaimerBanner } from './DisclaimerBanner';
 import { ExternalLink } from './ExternalLink';
 import { NAV_ITEMS, titleForPath } from './navigation';
+import { useStoreNotice } from '../hooks';
 import { ThemeMenu } from './ThemeMenu';
 import { useFocusTrap } from './useFocusTrap';
 
@@ -47,6 +48,7 @@ export function AppShell({ alertCount, alertHasHigh }: AppShellProps) {
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
+  const { notice, dismiss } = useStoreNotice();
   const title = titleForPath(location.pathname);
 
   return (
@@ -105,6 +107,12 @@ export function AppShell({ alertCount, alertHasHigh }: AppShellProps) {
             <span className="topbar-title" data-testid="topbar-title">{title}</span>
             <ThemeMenu />
           </header>
+          {notice && (
+            <div className="store-notice" role="status">
+              <span>{notice.message}</span>
+              <button type="button" className="btn" onClick={dismiss}>Dismiss</button>
+            </div>
+          )}
           <main id="main" className="main" tabIndex={-1}>
             <Outlet />
           </main>

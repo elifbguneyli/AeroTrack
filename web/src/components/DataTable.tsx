@@ -47,6 +47,8 @@ export interface DataTableProps<T> {
   onRetry?: () => void;
   pageSizeOptions?: number[];
   initialPageSize?: number;
+  /** Pre-selected filter values by filter id (e.g. from URL params); re-mount with a new `key` to apply changes. */
+  initialFilters?: Record<string, string>;
 }
 
 function compare(a: SortValue, b: SortValue): number {
@@ -61,11 +63,11 @@ function compare(a: SortValue, b: SortValue): number {
 export function DataTable<T>({
   columns, rows, getRowKey, caption, searchText, searchLabel = 'Search', filters = [], onRowClick, rowActionLabel,
   entityLabel = 'records', emptyTitle, emptyMessage, emptyAction, loading = false, error = null, onRetry,
-  pageSizeOptions = [10, 25, 50], initialPageSize,
+  pageSizeOptions = [10, 25, 50], initialPageSize, initialFilters,
 }: DataTableProps<T>) {
   const uid = useId();
   const [query, setQuery] = useState('');
-  const [filterValues, setFilterValues] = useState<Record<string, string>>({});
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(initialFilters ?? {});
   const [sort, setSort] = useState<{ key: string; dir: 'asc' | 'desc' } | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialPageSize ?? pageSizeOptions[0] ?? 10);

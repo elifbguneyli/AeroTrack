@@ -33,7 +33,7 @@ describe('AppShell', () => {
       Suppliers: '/suppliers', Alerts: '/alerts', Resources: '/resources', Settings: '/settings',
     };
     for (const [name, href] of Object.entries(expected)) {
-      expect(within(nav).getByRole('link', { name })).toHaveAttribute('href', href);
+      expect(within(nav).getByRole('link', { name: new RegExp(`^${name}`) })).toHaveAttribute('href', href);
     }
     expect(within(nav).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
   });
