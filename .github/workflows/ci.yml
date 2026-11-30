@@ -27,4 +27,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
-      - run: npm audit --omit=dev --audit-level=high
+      - name: Dependency audit (production deps, SEC-15)
+        run: npm audit --omit=dev --audit-level=high
+      - name: No inline scripts in built index.html (SEC-13)
+        run: "! grep -n '<script>' dist/index.html"
+      - name: No VITE_ variables (SEC-14)
+        run: "! grep -rn 'VITE_' src"
+      - name: Secret scan of repo and web/dist (SEC-14)
+        working-directory: .
+        run: ./scripts/secret-scan.sh
