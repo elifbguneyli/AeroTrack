@@ -148,13 +148,16 @@ describe('prompt building (grounding and sources)', () => {
   });
 
   it('parses generated agent JSON robustly and rejects unusable output', () => {
-    expect(buildGeneratorPrompt('lease return expert')[0]?.content).toContain('"firstName"');
+    expect(buildGeneratorPrompt('lease return expert').map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect(buildGeneratorPrompt('x')[2]?.content).toContain('"firstName":"Mira"');
     const raw = 'Sure! {"firstName":"Lena Marie","role":"Lease Return Specialist","personality":"Calm","communicationStyle":"Checklists","workingApproach":"Records first","responsibilities":["Check records","Plan redelivery"],"expertise":"LLP back-to-birth; condition reports","instructions":"Never make airworthiness determinations."} done';
     const draft = parseGeneratedAgent(raw);
     expect(draft).toMatchObject({ firstName: 'Lena', role: 'Lease Return Specialist', responsibilities: ['Check records', 'Plan redelivery'], expertise: ['LLP back-to-birth', 'condition reports'] });
     expect(parseGeneratedAgent('no json here')).toBeNull();
     expect(parseGeneratedAgent('{"firstName": ')).toBeNull();
-    expect(parseGeneratedAgent('{"role":"x"}')).toBeNull();
+    expect(parseGeneratedAgent('{"name":"x"}')).toBeNull();
+    // synonyms and fences from small models; company-like names are not accepted as a first name
+    expect(parseGeneratedAgent('```json\n{"name":"AeroTrack","title":"Lease Expert","duties":["Check records"],"specialty":"leasing",}\n```')).toMatchObject({ firstName: '', role: 'Lease Expert', responsibilities: ['Check records'], expertise: ['leasing'] });
   });
 });
 

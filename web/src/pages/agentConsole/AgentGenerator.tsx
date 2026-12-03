@@ -40,7 +40,7 @@ export function AgentGenerator({ meta, existingIds, onApprove, busy, setBusy }: 
     let streamed = '';
     setPending('');
     try {
-      const text = await ai.generate(buildGeneratorPrompt(description), { maxTokens: 420, temperature: 0.5, onToken: (t) => { streamed += t; setPending(streamed); } });
+      const text = await ai.generate(buildGeneratorPrompt(description), { maxTokens: 450, temperature: 0.2, onToken: (t) => { streamed += t; setPending(streamed); } });
       setRaw(text);
       const parsed = parseGeneratedAgent(text);
       if (!parsed) setError('The model’s reply could not be read as an agent definition. Generate again or adjust the description. The raw reply is shown below.');
@@ -56,7 +56,7 @@ export function AgentGenerator({ meta, existingIds, onApprove, busy, setBusy }: 
   const id = draft ? slugify(draft.firstName, draft.role) : '';
   const duplicate = Boolean(id && existingIds.includes(id));
   const set = <K extends keyof GeneratedAgentDraft>(k: K, v: GeneratedAgentDraft[K]) => setDraft((d) => (d ? { ...d, [k]: v } : d));
-  const valid = draft && draft.firstName.trim() && draft.role.trim() && draft.responsibilities.length > 0 && !duplicate;
+  const valid = Boolean(draft && /^[A-Za-z][A-Za-z'-]{1,39}$/.test(draft.firstName.trim()) && draft.role.trim() && draft.responsibilities.length > 0 && !duplicate);
 
   const approve = () => {
     if (!draft || !valid) return;
@@ -111,6 +111,7 @@ export function AgentGenerator({ meta, existingIds, onApprove, busy, setBusy }: 
             <ReviewField label="Instructions" value={draft.instructions} onChange={(v) => set('instructions', v)} wide multiline />
           </div>
           {duplicate && <p className="danger-text">An agent with this name and role already exists. Change the name or role.</p>}
+          {!valid && !duplicate && <p className="warn-text">Complete the first name (one word) and at least one responsibility before approving. Fields the model left empty are yours to fill in.</p>}
           <p className="field-hint">Agent id: <code>{id}</code>. It is stored only in this browser (localStorage) and preloads the four core AeroTrack skills.</p>
           <div className="action-row">
             <button type="button" className="btn btn-primary" disabled={!valid} onClick={approve}><CheckCircle2 size={16} aria-hidden="true" /> Approve and save</button>

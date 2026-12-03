@@ -122,17 +122,31 @@ export interface GeneratedAgentDraft {
   instructions: string;
 }
 
+const GENERATOR_EXAMPLE_REQUEST = 'Create an expert for this need: someone who keeps warehouse stock counts accurate';
+const GENERATOR_EXAMPLE_REPLY = JSON.stringify({
+  firstName: 'Mira',
+  role: 'Inventory Control Analyst',
+  personality: 'Careful, patient and quietly persistent about data accuracy.',
+  communicationStyle: 'Short numbered checklists followed by one clear recommendation.',
+  workingApproach: 'Compares system stock with physical counts and explains every difference.',
+  responsibilities: ['Plan cycle counts for high-value parts', 'Investigate stock discrepancies', 'Report inventory accuracy monthly'],
+  expertise: ['Cycle counting', 'Bin and location control', 'Shelf-life tracking'],
+  instructions: 'Answer as Mira using AeroTrack synthetic data. Cite sources. Never make airworthiness or customs determinations.',
+});
+
+/** Few-shot prompt: small local models follow a worked example far more reliably than a schema description. */
 export function buildGeneratorPrompt(description: string): ChatMessage[] {
   return [
     {
       role: 'system',
       content:
         'You design AI expert personas for AeroTrack, an educational aviation procurement and repair management prototype. ' +
-        'Reply with ONE JSON object only, no markdown, with exactly these keys: ' +
-        '"firstName" (a single first name), "role" (job title), "personality" (one sentence), "communicationStyle" (one sentence), ' +
-        '"workingApproach" (one sentence), "responsibilities" (array of 3-5 short strings), "expertise" (array of 3-5 short strings), ' +
-        '"instructions" (2-4 sentences telling the expert how to answer, including that it must not make airworthiness or customs determinations).',
+        'Reply with ONE JSON object only (no markdown, no extra text) using exactly the keys firstName, role, personality, ' +
+        'communicationStyle, workingApproach, responsibilities (array), expertise (array), instructions. ' +
+        'firstName is a single human first name (not a company). The instructions must say the expert never makes airworthiness or customs determinations.',
     },
+    { role: 'user', content: GENERATOR_EXAMPLE_REQUEST },
+    { role: 'assistant', content: GENERATOR_EXAMPLE_REPLY },
     { role: 'user', content: `Create an expert for this need: ${description.trim()}` },
   ];
 }
@@ -147,26 +161,39 @@ function list(v: unknown): string[] {
   return [];
 }
 
-/** Parses the model's JSON reply. Returns null when no usable JSON object is present. */
+function pick(data: Record<string, unknown>, keys: string[]): unknown {
+  const lower = Object.fromEntries(Object.entries(data).map(([k, v]) => [k.toLowerCase().replace(/[_\s-]/g, ''), v]));
+  for (const k of keys) if (lower[k] !== undefined) return lower[k];
+  return undefined;
+}
+
+/**
+ * Parses the model's JSON reply, tolerating markdown fences and common key synonyms. Returns null when no usable
+ * object with at least a role is present. Missing fields stay empty for the user to complete in the review step.
+ */
 export function parseGeneratedAgent(raw: string): GeneratedAgentDraft | null {
-  const start = raw.indexOf('{');
-  const end = raw.lastIndexOf('}');
+  const cleaned = raw.replace(/```(?:json)?/gi, '');
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
   if (start === -1 || end <= start) return null;
   let data: Record<string, unknown>;
   try {
-    data = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
+    data = JSON.parse(cleaned.slice(start, end + 1).replace(/,\s*([}\]])/g, '$1')) as Record<string, unknown>;
   } catch {
     return null;
   }
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+  const name = str(pick(data, ['firstname', 'name', 'expertname', 'persona']), 60);
+  const firstName = /^[A-Z][a-z]+$/.test(name.split(/\s+/)[0] ?? '') && !/aerotrack/i.test(name) ? (name.split(/\s+/)[0] ?? '') : '';
   const draft: GeneratedAgentDraft = {
-    firstName: str(data.firstName, 40).split(/\s+/)[0] ?? '',
-    role: str(data.role, 80),
-    personality: str(data.personality, 300),
-    communicationStyle: str(data.communicationStyle, 300),
-    workingApproach: str(data.workingApproach, 300),
-    responsibilities: list(data.responsibilities),
-    expertise: list(data.expertise),
-    instructions: str(data.instructions, 800),
+    firstName,
+    role: str(pick(data, ['role', 'title', 'jobtitle', 'position']), 80),
+    personality: str(pick(data, ['personality', 'traits']), 300),
+    communicationStyle: str(pick(data, ['communicationstyle', 'style', 'tone']), 300),
+    workingApproach: str(pick(data, ['workingapproach', 'approach', 'method']), 300),
+    responsibilities: list(pick(data, ['responsibilities', 'duties', 'tasks'])),
+    expertise: list(pick(data, ['expertise', 'skills', 'specialty', 'specialties', 'areasofexpertise'])),
+    instructions: str(pick(data, ['instructions', 'guidelines', 'systemprompt']), 800),
   };
-  return draft.firstName && draft.role ? draft : null;
+  return draft.role ? draft : null;
 }

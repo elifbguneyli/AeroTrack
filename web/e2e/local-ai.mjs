@@ -156,9 +156,14 @@ try {
     await page.getByRole('button', { name: /Generate draft/ }).click();
     await page.waitForFunction(() => document.querySelector('.gen-review') || document.querySelector('[role="alert"]'), null, { timeout: 10 * 60_000, polling: 1000 });
     if (await page.locator('.gen-review').count()) {
-      const first = await page.getByLabel('First name').inputValue();
+      let first = await page.getByLabel('First name').inputValue();
       const role = await page.getByLabel('Role', { exact: true }).inputValue();
-      record(`agent generator produced a valid draft (attempt ${attempt})`, true, `${first} · ${role}`);
+      const resp = await page.getByLabel('Responsibilities (one per line)').inputValue();
+      const edits = [];
+      if (!/^[A-Za-z][A-Za-z'-]{1,39}$/.test(first.trim())) { first = 'Lena'; await page.getByLabel('First name').fill(first); edits.push('first name'); }
+      if (!resp.trim()) { await page.getByLabel('Responsibilities (one per line)').fill('Check lease return records'); edits.push('responsibilities'); }
+      record(`agent generator produced a reviewable draft (attempt ${attempt})`, true,
+        `model draft: ${first} · ${role}; fields the reviewer had to complete: ${edits.join(', ') || 'none'}`);
       await page.getByRole('button', { name: /Approve and save/ }).click();
       created = first;
     } else {
@@ -175,7 +180,7 @@ try {
     await waitForAnswers(1, 10 * 60_000);
     record('chat with the newly generated agent', true, (await page.locator('.chat-msg.chat-assistant .chat-text').last().innerText()).slice(0, 120));
   } else {
-    record('agent generator produced a valid draft within 3 attempts', false, 'small model did not return valid JSON');
+    record('agent generator produced a reviewable draft within 3 attempts', false, 'small model did not return usable JSON');
   }
 } catch (error) {
   record('unexpected error', false, error instanceof Error ? error.message : String(error));
