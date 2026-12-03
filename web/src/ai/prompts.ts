@@ -5,6 +5,7 @@
  */
 import type { AgentProfile, SkillInfo } from '../lib/agentParser';
 import type { Bm25Index, ScoredPassage } from './retrieval';
+import { INTERNAL_SKILLS } from './sanitize';
 import type { ChatMessage } from './types';
 
 export const MAX_HISTORY_MESSAGES = 6;
@@ -18,7 +19,8 @@ const GUARDRAILS = [
   'AeroTrack is an educational prototype that uses synthetic data only.',
   'Never state that a part is airworthy, eligible for installation or approved for return to service, and never make customs, export-control or dangerous-goods determinations; say a qualified professional must decide.',
   'Use only the context below and general aviation knowledge; if the context does not answer the question, say so.',
-  'Cite the sources you used by their [S#] tags. Keep the answer under 200 words.',
+  'Cite the sources you used by their [S#] tags. Keep the answer under 200 words. Use Markdown (short headings, bullet lists, tables) where it helps.',
+  'Answer the user directly. Never output task briefs, REPORT blocks, handoff formats, file lists or instructions addressed to other agents.',
 ].join(' ');
 
 function trim(text: string, max: number): string {
@@ -45,8 +47,9 @@ export function buildAgentPrompt(
   question: string,
 ): PromptBundle {
   const sources: string[] = [`Agent definition: ${agent.sourcePath}`];
-  const skillLines = agent.skills.map((s) => `- ${s}: ${trim(skills[s]?.description ?? '', 160)}`);
-  sources.push(`Skills: ${agent.skills.join(', ')}`);
+  const domainSkills = agent.skills.filter((s) => !INTERNAL_SKILLS.has(s));
+  const skillLines = domainSkills.map((s) => `- ${s}: ${trim(skills[s]?.description ?? '', 160)}`);
+  sources.push(`Skills: ${domainSkills.join(', ')}`);
   sources.push(`Knowledge folder: knowledge/${agent.id}/`);
   const contextLines: string[] = [];
   passages.forEach((p, i) => {
@@ -95,17 +98,17 @@ export function pickSpecialists(agents: AgentProfile[], question: string, max = 
   return agents.filter((a) => fallback.includes(a.id)).slice(0, max);
 }
 
-export function buildConsolidationPrompt(orchestrator: AgentProfile, question: string, contributions: { agent: AgentProfile; answer: string }[]): ChatMessage[] {
+export function buildConsolidationPrompt(orchestrator: AgentProfile, question: string, contributions: { agent: AgentProfile; answer: string }[], data?: string): ChatMessage[] {
   const parts = contributions.map((c) => `${c.agent.firstName} (${c.agent.role}):\n${trim(c.answer, 900)}`).join('\n\n');
   return [
     {
       role: 'system',
       content:
         `You are ${orchestrator.firstName}, the ${orchestrator.role} of the AeroTrack team. Personality: ${orchestrator.personality} ` +
-        `Combine the specialists' contributions into one consolidated answer: agreements, differences, and recommended next steps with owners. ` +
-        `Do not invent facts that the contributions do not contain. ${GUARDRAILS}`,
+        `Combine the specialists' contributions into one consolidated answer in Markdown: agreements, differences, and recommended next steps with owners. ` +
+        `Label recommendations as AI-generated. Do not invent facts that the contributions or the computed data do not contain. ${GUARDRAILS}`,
     },
-    { role: 'user', content: `Question: ${question.trim()}\n\nSpecialist contributions:\n${parts}` },
+    { role: 'user', content: `Question: ${question.trim()}\n\n${data ? `Computed data (exact):\n${data}\n\n` : ''}Specialist contributions:\n${parts}` },
   ];
 }
 

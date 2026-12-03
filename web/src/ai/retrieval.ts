@@ -1,3 +1,5 @@
+import { isInternalPath } from './sanitize';
+
 /**
  * Keyword (BM25) retrieval over the real project knowledge: research docs (docs/01–13), v1 requirement and design
  * deliverables, skills (.claude/skills) and knowledge folders (knowledge/). Pure functions plus a lazy loader so
@@ -100,9 +102,12 @@ export function loadKnowledgeIndex(): Promise<Bm25Index> {
     } as Record<string, () => Promise<string>>;
     const passages: Passage[] = [];
     await Promise.all(
-      Object.entries(sources).map(async ([path, load]) => {
-        passages.push(...chunkMarkdown(path.replace(/^(\.\.\/)+/, ''), await load()));
-      }),
+      Object.entries(sources)
+        .map(([path, load]) => [path.replace(/^(\.\.\/)+/, ''), load] as const)
+        .filter(([path]) => !isInternalPath(path)) // internal team-protocol skills never reach user answers
+        .map(async ([path, load]) => {
+          passages.push(...chunkMarkdown(path, await load()));
+        }),
     );
     passages.sort((a, b) => a.path.localeCompare(b.path));
     return new Bm25Index(passages);

@@ -2,7 +2,9 @@ import { useId, useState, type FormEvent } from 'react';
 import { Send, Square, Trash2, Users } from 'lucide-react';
 import { useLocalAi } from '../../ai/localAiContext';
 import type { StoredChatMessage } from '../../ai/localStore';
+import { resultsForModel } from '../../ai/dataPrompts';
 import { buildConsolidationPrompt, pickSpecialists } from '../../ai/prompts';
+import { sanitizeAnswer } from '../../ai/sanitize';
 import { suggestedQuestionsFor } from '../../agents/suggestedQuestions';
 import type { AgentProfile } from '../../lib/agentParser';
 import { ChatThread } from './ChatThread';
@@ -21,7 +23,7 @@ export function TeamChat({ orchestrator, agents, history, onHistory, busy, setBu
   setBusy: (b: boolean) => void;
 }) {
   const ai = useLocalAi();
-  const { answer } = useAgentAnswer();
+  const { answer, prepareData } = useAgentAnswer();
   const [question, setQuestion] = useState('');
   const [pending, setPending] = useState<string | undefined>(undefined);
   const [step, setStep] = useState('');
@@ -43,25 +45,35 @@ export function TeamChat({ orchestrator, agents, history, onHistory, busy, setBu
     onHistory(thread);
     setQuestion('');
     try {
+      setStep(`Step 1: ${orchestrator.firstName} is choosing data queries…`);
+      const data = await prepareData(q, { signal: ctrl.signal });
+      if (data) {
+        thread = [...thread, {
+          role: 'assistant', content: `${orchestrator.firstName} retrieved the documented data below; the specialists explain it next.`, speaker: `${orchestrator.firstName} · data retrieval`, modelId,
+          data: data.results.map(({ title, summary, columns, rows, totalRows, notes }) => ({ title, summary, columns, rows, totalRows, notes })), queryInfo: data.queryInfo, dataAsOf: data.asOf,
+          sources: [`AeroTrack records (current application data, ${data.asOf})`], at: new Date().toISOString(),
+        }];
+        onHistory(thread);
+      }
       const panel = pickSpecialists(agents, q);
       const contributions: { agent: AgentProfile; answer: string }[] = [];
       const allSources = new Set<string>();
       for (const [i, agent] of panel.entries()) {
-        setStep(`Step ${i + 1} of ${panel.length + 1}: ${agent.firstName} (${agent.role}) is answering…`);
+        setStep(`${agent.firstName} (${agent.role}) is answering (${i + 1} of ${panel.length})…`);
         let streamed = '';
         setPending('');
-        const result = await answer(agent, [], q, { signal: ctrl.signal, maxTokens: 200, onToken: (t) => { streamed += t; setPending(streamed); } });
+        const result = await answer(agent, [], q, { signal: ctrl.signal, data, maxTokens: 200, onToken: (t) => { streamed += t; setPending(streamed); } });
         contributions.push({ agent, answer: result.text });
         result.sources.forEach((s) => allSources.add(s));
         thread = [...thread, { role: 'assistant', content: result.text, sources: result.sources, speaker: `${agent.firstName} · ${agent.role}`, modelId, at: new Date().toISOString() }];
         onHistory(thread);
       }
-      setStep(`Step ${panel.length + 1} of ${panel.length + 1}: ${orchestrator.firstName} is consolidating…`);
+      setStep(`${orchestrator.firstName} is consolidating…`);
       let streamed = '';
       setPending('');
-      const summary = await ai.generate(buildConsolidationPrompt(orchestrator, q, contributions), {
+      const summary = sanitizeAnswer(await ai.generate(buildConsolidationPrompt(orchestrator, q, contributions, data ? resultsForModel(data.results, 8) : undefined), {
         maxTokens: 320, temperature: 0.3, signal: ctrl.signal, onToken: (t) => { streamed += t; setPending(streamed); },
-      });
+      }));
       thread = [...thread, {
         role: 'assistant', content: summary || '(The model returned an empty summary.)', speaker: `${orchestrator.firstName} · consolidated answer`, modelId,
         sources: [`Contributions from: ${contributions.map((c) => c.agent.firstName).join(', ')}`, ...allSources], at: new Date().toISOString(),

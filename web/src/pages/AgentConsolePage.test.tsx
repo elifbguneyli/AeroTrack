@@ -18,6 +18,13 @@ const engineState = vi.hoisted(() => ({
 function mockReply(messages: ChatMessage[]): string {
   const system = messages[0]?.content ?? '';
   if (system.includes('design AI expert personas')) return engineState.generatorReply;
+  // Query selection: the mock declines, so the deterministic keyword router decides (the real model is tested in e2e).
+  if (system.includes('You choose read-only data queries')) return '[]';
+  if (system.includes('has already computed the exact data')) {
+    const persona = /You are (\w+)/.exec(system)?.[1] ?? 'unknown';
+    // includes handoff boilerplate on purpose: it must be stripped before display
+    return `**Findings**\n- [mock engine] persona=${persona} explains the computed data\nREPORT T1 — DONE\nKnowledge to file: none\n\n**Recommendations (AI-generated, not documented)**\n1. Chase overdue suppliers`;
+  }
   const persona = /You are (\w+)/.exec(system)?.[1] ?? 'unknown';
   return `[mock engine] persona=${persona}; question=${messages.at(-1)?.content ?? ''}`;
 }
@@ -81,7 +88,7 @@ describe('AI Experts console with a MOCKED local engine', () => {
     await user.type(screen.getByLabelText(/Your question for Kenji/), 'When is a component beyond economical repair?');
     await user.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByText(/persona=Kenji; question=When is a component beyond economical repair\?/)).toBeInTheDocument();
-    const system = engineState.calls[0]?.[0]?.content ?? '';
+    const system = engineState.calls.find((c) => c[0]?.content.startsWith('You are Kenji'))?.[0]?.content ?? '';
     expect(system).toContain('mro-repair-lifecycle');
     expect(system).toContain('AeroTrack synthetic business data');
     await user.click(screen.getByText(/Sources used/));
@@ -89,6 +96,24 @@ describe('AI Experts console with a MOCKED local engine', () => {
     unmount();
     renderApp('/ai-experts?agent=mro-specialist');
     expect(await screen.findByText(/persona=Kenji; question=When is a component/)).toBeInTheDocument(); // history persisted
+  });
+
+  it('answers a data question with exact documented tables, "Reason not recorded", labelled AI text and no handoff boilerplate', async () => {
+    const user = userEvent.setup();
+    renderApp('/ai-experts?agent=procurement-specialist');
+    await startEngine(user);
+    await user.type(screen.getByLabelText(/Your question for Sofia/), 'Bring me all open purchase orders and repair orders with reasons why they are still open.');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    const section = await screen.findByRole('region', { name: 'Open purchase and repair orders with documented reasons' });
+    expect(within(section).getByText(/open orders \(\d+ purchase orders, \d+ repair orders\)/)).toBeInTheDocument();
+    expect(within(section).getAllByText('Reason not recorded').length).toBeGreaterThan(0);
+    expect(within(section).getByRole('columnheader', { name: 'Suggested action (rule-based)' })).toBeInTheDocument();
+    expect(screen.getByText(/Documented data: computed from your current AeroTrack records/)).toBeInTheDocument();
+    expect(screen.getByText(/AI explanation \(generated locally; recommendations are not documented facts\)/)).toBeInTheDocument();
+    expect(screen.getByText(/added by the keyword router: open_orders \(all\)/)).toBeInTheDocument();
+    expect(screen.getByText('Findings').tagName).toBe('STRONG'); // Markdown rendered
+    expect(screen.queryByText(/REPORT T1/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Knowledge to file/)).not.toBeInTheDocument();
   });
 
   it('Ask the Whole Team runs specialist personas then a consolidated answer and says they share one model', async () => {

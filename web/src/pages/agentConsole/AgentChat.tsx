@@ -7,7 +7,13 @@ import { useToast } from '../../components/useToast';
 import type { AgentProfile } from '../../lib/agentParser';
 import { buildClaudeCommand } from '../../lib/agentPrompts';
 import { ChatThread } from './ChatThread';
-import { useAgentAnswer } from './useAgentAnswer';
+import { useAgentAnswer, type Phase } from './useAgentAnswer';
+
+const PHASE_TEXT: Record<Phase, string> = {
+  selecting: 'Choosing data queries with the local model…',
+  querying: 'Running read-only queries on your current AeroTrack data…',
+  answering: 'Writing the answer…',
+};
 
 export function AgentChat({ agent, history, onHistory, busy, setBusy }: {
   agent: AgentProfile;
@@ -22,6 +28,7 @@ export function AgentChat({ agent, history, onHistory, busy, setBusy }: {
   const [question, setQuestion] = useState('');
   const [pending, setPending] = useState<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [phase, setPhase] = useState<Phase | null>(null);
   const [controller, setController] = useState<AbortController | null>(null);
   const inputId = useId();
   const ready = ai.status.state === 'ready';
@@ -43,12 +50,17 @@ export function AgentChat({ agent, history, onHistory, busy, setBusy }: {
     setPending('');
     let streamed = '';
     try {
-      const result = await answer(agent, history, q, { signal: ctrl.signal, onToken: (t) => { streamed += t; setPending(streamed); } });
-      onHistory([...withUser, { role: 'assistant', content: result.text, sources: result.sources, speaker: agent.firstName, modelId: ai.status.state === 'ready' ? ai.status.modelId : undefined, at: new Date().toISOString() }]);
+      const result = await answer(agent, history, q, { signal: ctrl.signal, onPhase: setPhase, onToken: (t) => { streamed += t; setPending(streamed); } });
+      onHistory([...withUser, {
+        role: 'assistant', content: result.text, sources: result.sources, speaker: agent.firstName, modelId: ai.status.state === 'ready' ? ai.status.modelId : undefined,
+        data: result.data?.results.map(({ title, summary, columns, rows, totalRows, notes }) => ({ title, summary, columns, rows, totalRows, notes })),
+        queryInfo: result.data?.queryInfo, dataAsOf: result.data?.asOf, at: new Date().toISOString(),
+      }]);
     } catch (err) {
       setError(ctrl.signal.aborted ? 'Generation stopped.' : err instanceof Error ? err.message : String(err));
     } finally {
       setPending(undefined);
+      setPhase(null);
       setBusy(false);
       setController(null);
     }
@@ -68,6 +80,7 @@ export function AgentChat({ agent, history, onHistory, busy, setBusy }: {
       <h2 id="chat-title" className="chat-title"><Bot size={18} aria-hidden="true" /> Chat with {agent.firstName}</h2>
       {!ready && <p className="warn-text">Start the local AI engine above to chat. No answers are generated until a model runs on this device.</p>}
       <ChatThread messages={history} pending={pending} emptyText={`Ask ${agent.firstName} a question. Answers are generated on your device from ${agent.firstName}’s instructions, skills, knowledge files, the research documents and your AeroTrack data.`} />
+      {phase && <p className="muted" role="status">{PHASE_TEXT[phase]}</p>}
       {error && <p className="danger-text" role="alert">{error}</p>}
       <div className="suggested">
         <p className="field-label">Suggested questions</p>

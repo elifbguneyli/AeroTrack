@@ -11,9 +11,24 @@ export const CUSTOM_AGENTS_KEY = 'aerotrack:custom-agents';
 export const CHATS_KEY = 'aerotrack:ai-chats';
 const MAX_MESSAGES_PER_CHAT = 40;
 
+/** Snapshot of a deterministic query result shown with an answer (documented data, not model output). */
+export interface StoredDataResult {
+  title: string;
+  summary: string;
+  columns: string[];
+  rows: string[][];
+  totalRows: number;
+  notes: string[];
+}
+
 export interface StoredChatMessage extends ChatMessage {
   role: 'user' | 'assistant';
   sources?: string[];
+  data?: StoredDataResult[];
+  /** How the data queries were chosen, e.g. "Selected by the local model: open_orders (all)". */
+  queryInfo?: string;
+  /** When the data was computed (application date). */
+  dataAsOf?: string;
   modelId?: string;
   /** Persona name for "Ask the Whole Team" contributions. */
   speaker?: string;
@@ -106,6 +121,15 @@ export function saveCustomAgents(agents: AgentProfile[], storage = defaultStorag
   write(storage, CUSTOM_AGENTS_KEY, agents);
 }
 
+function toDataResult(v: unknown): StoredDataResult | null {
+  if (!v || typeof v !== 'object') return null;
+  const o = v as Record<string, unknown>;
+  if (!isStr(o.title) || !isStr(o.summary) || !Array.isArray(o.columns) || !Array.isArray(o.rows)) return null;
+  const columns = o.columns.filter(isStr).slice(0, 16);
+  const rows = o.rows.filter(Array.isArray).slice(0, 60).map((r) => (r as unknown[]).map((c) => (isStr(c) ? c.slice(0, 600) : '')).slice(0, columns.length));
+  return { title: o.title.slice(0, 200), summary: o.summary.slice(0, 600), columns, rows, totalRows: typeof o.totalRows === 'number' ? o.totalRows : rows.length, notes: strList(o.notes) };
+}
+
 function toMessage(v: unknown): StoredChatMessage | null {
   if (!v || typeof v !== 'object') return null;
   const o = v as Record<string, unknown>;
@@ -116,6 +140,9 @@ function toMessage(v: unknown): StoredChatMessage | null {
     sources: strList(o.sources),
     modelId: isStr(o.modelId) ? o.modelId : undefined,
     speaker: isStr(o.speaker) ? o.speaker : undefined,
+    data: Array.isArray(o.data) ? o.data.map(toDataResult).filter((d): d is StoredDataResult => d !== null).slice(0, 4) : undefined,
+    queryInfo: isStr(o.queryInfo) ? o.queryInfo.slice(0, 300) : undefined,
+    dataAsOf: isStr(o.dataAsOf) ? o.dataAsOf.slice(0, 40) : undefined,
     at: isStr(o.at) ? o.at : '',
   };
 }
