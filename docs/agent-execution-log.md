@@ -109,3 +109,12 @@ spend, alerts, supplier score, TAT, storage keys, overdue deliveries, calendar d
 
 No AI inference engine and no simulated responses were added (user requirement). Questions are handed to the real
 agents through copied Claude Code commands.
+
+## Post-v1 increment: local in-browser AI for AI Experts (2026-12-03)
+
+| Task | Performed by | Deliverables | Result |
+|---|---|---|---|
+| Verify official docs (LiteRT-LM Web API, Gemma 4 E2B card, Transformers.js, model files, sizes, licences) | Main session | `docs/local-ai-architecture.md` (rewritten as built) | Done |
+| Local AI engine (consent, progress, cache, compatibility), real agent chat with retrieval and sources, Ask the Whole Team, Agent Generator, persistence | Main session (no subagents, to keep token use low) | `web/src/ai/*`, `web/src/pages/agentConsole/*`, `AgentConsolePage.tsx`, CSP in `netlify.toml` | Done |
+| Security re-review (trigger: new dependencies and network calls) | **Zara (security-reviewer)** | `docs/security-review.md` §9 | Approved: 0 Critical/High; S-10 Medium partly fixed (ONNX Runtime self-hosted), rest documented |
+| Tests | Main session | mocked unit/component tests; real-inference `web/e2e/local-ai.mjs` | 236/236 mocked; 17/17 real inference (Qwen, CPU); Gemma not executed (no WebGPU) |

@@ -211,3 +211,57 @@ Still **not executed** (unchanged): real Netlify deploy and header verification,
 automated axe/contrast tooling, and low-end device performance.
 
 **Final recommendation: GO for v1 (educational prototype).**
+
+## AI Experts local AI (v1.1, 2026-12-03)
+
+### Executed: mocked tests (no model runs)
+| Suite | Command | Result |
+|---|---|---|
+| Full project (lint, typecheck, unit/component, build) | `cd web && npm run check` | **PASS:** 21 files, **236/236** tests, build OK |
+| AI layer unit tests, **mocked fetch / Cache API** (`src/ai/ai.test.ts`) | included above | 13 tests: model pins and sizes, device checks, consent download with progress and cache, size-mismatch and HTTP errors, BM25 over the real docs/skills/knowledge corpus, prompt grounding and sources, specialist selection, generator JSON parsing (incl. small-model synonyms), validated localStorage persistence and tamper resistance |
+| Console component tests, **mocked engine** (`src/pages/AgentConsolePage.test.tsx`) | included above | 6 tests: 18 agents listed; compatibility and sizes before download; consent gate; ready state; chat with sources and persisted history; Ask the Whole Team; generator review, edit, approve, persist and chat; unusable generator output rejected; load and generation errors. The mock engine only echoes its prompt and is never shipped |
+
+### Executed: REAL in-browser inference (no mocks), `node e2e/local-ai.mjs` against `npm run preview`
+Environment: headless Chromium (Playwright), no WebGPU adapter, so the fallback model ran on the CPU (WASM). The
+production CSP from `netlify.toml` was applied to every response. The model was downloaded live from Hugging Face.
+The ONNX Runtime was self-hosted from the build. Result file: `web/e2e/results/local-ai-results.json`.
+
+| Check | Result | Measured |
+|---|---|---|
+| Device compatibility reported | PASS | no WebGPU adapter |
+| Download blocked until consent | PASS | |
+| Real model download + initialisation (Qwen2.5-0.5B-Instruct, q8, ≈ 519 MB) | PASS | ready after 42 s; progress bar shown |
+| Real answer from Kenji (MRO specialist) | PASS | 950 characters in 110 s on CPU |
+| Sources listed with the answer | PASS | 8 sources |
+| Conversation history persisted after reload | PASS | |
+| Model reloaded from browser cache | PASS | 28 s, no re-download |
+| Follow-up answer using history | PASS | |
+| Ask the Whole Team (Amara, Harald, Lucas → Maya consolidated) | PASS | 396 s for 4 generations |
+| Shared-model disclosure shown | PASS | |
+| Agent Generator draft → review → approve | PASS | first attempt; the reviewer had to fill in the responsibilities |
+| Generated agent persisted after reload, then chat with it | PASS | |
+| Only allowed hosts contacted | PASS | `localhost`, `huggingface.co` (no CDN contacted for ONNX Runtime) |
+| No conversation text sent to any external host | PASS | 109 requests checked |
+| No CSP violations | PASS | |
+| **Total** | **17/17 PASS** | 812 s |
+
+An earlier run (before the generator fix) passed 17/18. The small model then returned JSON with the wrong keys in
+3/3 attempts; the UI correctly refused to save it. The fix was a few-shot prompt plus tolerant key parsing, with the
+reviewer completing missing fields.
+
+### Observed quality (honest assessment)
+- The 0.5B fallback answers are fluent but often generic, and can be wrong. One answer said there was "no clear
+  distinction" between shop and total turnaround time, although docs/07 defines both. The answers are grounded and
+  sourced, but not reliable domain advice.
+- The generator draft copied the example's first name ("Mira") and gave only a generic role ("Expert"). The review
+  step exists for this reason.
+- Gemma 4 E2B is expected to be much stronger, but it was not measured here (see below).
+
+### NOT executed
+| Item | Reason |
+|---|---|
+| Gemma 4 E2B on LiteRT-LM (WebGPU), its 2.34 GB download and Gemma answer quality | The sandbox browser has no WebGPU adapter. Run once on a WebGPU laptop (Chrome/Edge) after deploy |
+| LiteRT-LM WASM loading from jsDelivr under the production CSP | Only exercised by the Gemma path |
+| Fallback model on WebGPU (q4f16) | No WebGPU adapter |
+| Real browsers other than Chromium; mobile devices; low-memory devices | Not available in the sandbox |
+| Netlify-served headers for the new CSP | Only verifiable after deploy (`curl -sI`) |

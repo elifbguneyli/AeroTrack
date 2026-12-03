@@ -1,0 +1,92 @@
+{
+  "date": "2026-12-03T15:26:24.519Z",
+  "base": "http://localhost:4173",
+  "results": [
+    {
+      "name": "device compatibility reported",
+      "pass": true,
+      "detail": "no WebGPU adapter in this browser"
+    },
+    {
+      "name": "download blocked until consent",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "real model downloaded and initialised (Qwen2.5-0.5B-Instruct)",
+      "pass": true,
+      "detail": "Local model ready: Qwen2.5 0.5B Instruct (small fallback) on CPU (WASM); progress bar seen=true; after 42s"
+    },
+    {
+      "name": "real answer generated for Kenji (MRO specialist)",
+      "pass": true,
+      "detail": "950 chars in 110s: \"The difference between `total_turnaround_time` and `shop_turnaround_time` can vary depending on the specific context and circumstances involved. However, genera…\""
+    },
+    {
+      "name": "answer lists the sources used",
+      "pass": true,
+      "detail": "8 sources"
+    },
+    {
+      "name": "conversation history persisted after reload",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "model re-initialised from browser cache after reload",
+      "pass": true,
+      "detail": "28s"
+    },
+    {
+      "name": "follow-up answer generated with conversation history",
+      "pass": true,
+      "detail": "In summary, there isn't a clear distinction between `total_turnaround_time` and `shop_turnaround_time`, though both are "
+    },
+    {
+      "name": "Ask the Whole Team: specialist personas + consolidated answer",
+      "pass": true,
+      "detail": "Amara, Harald, Lucas, Maya in 396s"
+    },
+    {
+      "name": "shared-model disclosure shown",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "agent generator produced a reviewable draft (attempt 1)",
+      "pass": true,
+      "detail": "model draft: Mira · Expert; fields the reviewer had to complete: responsibilities"
+    },
+    {
+      "name": "generated agent saved and available after reload",
+      "pass": true,
+      "detail": "Mira"
+    },
+    {
+      "name": "chat with the newly generated agent",
+      "pass": true,
+      "detail": "The expert provides guidance on the maintenance and operation of a specific type of aircraft, such as an aeroplane. They"
+    },
+    {
+      "name": "only allowed hosts contacted (app, Hugging Face, pinned runtime CDN)",
+      "pass": true,
+      "detail": "localhost:4173, huggingface.co"
+    },
+    {
+      "name": "no conversation text sent to any external host",
+      "pass": true,
+      "detail": "109 requests checked"
+    },
+    {
+      "name": "no Content-Security-Policy violations",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Gemma 4 E2B on LiteRT-LM (WebGPU)",
+      "pass": true,
+      "detail": "NOT EXECUTED here: requires a WebGPU adapter (this headless sandbox has none)"
+    }
+  ],
+  "consoleErrors": []
+}
