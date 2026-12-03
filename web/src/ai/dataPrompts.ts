@@ -53,6 +53,6 @@ export function buildDataExplanationMessages(agent: AgentProfile, question: stri
         'Educational prototype with synthetic data; never make airworthiness or customs determinations.',
     },
     ...history.slice(-4).map((m) => ({ role: m.role, content: m.content.slice(0, 500) })),
-    { role: 'user', content: `Question: ${question.trim()}\n\nComputed data:\n${resultsForModel(results)}` },
+    { role: 'user', content: `Question: ${question.trim()}\n\nComputed data:\n${resultsForModel(results)}\n\nAnswer the question using only this data. Start with "**Findings**" and list the relevant record numbers with their status and documented reason, then "**Recommendations (AI-generated, not documented)**".` },
   ];
 }
