@@ -40,7 +40,7 @@ export function AgentGenerator({ meta, existingIds, onApprove, busy, setBusy }: 
     let streamed = '';
     setPending('');
     try {
-      const text = await ai.generate(buildGeneratorPrompt(description), { maxTokens: 450, temperature: 0.2, onToken: (t) => { streamed += t; setPending(streamed); } });
+      const text = await ai.generate(buildGeneratorPrompt(description), { maxTokens: 450, temperature: 0.2, onReset: () => { streamed = ''; setPending(''); }, onToken: (t) => { streamed += t; setPending(streamed); } });
       setRaw(text);
       const parsed = parseGeneratedAgent(text);
       if (!parsed) setError('The model’s reply could not be read as an agent definition. Generate again or adjust the description. The raw reply is shown below.');

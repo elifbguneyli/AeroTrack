@@ -35,6 +35,9 @@ await context.route('**/*', async (route) => {
 });
 const page = await context.newPage();
 page.on('console', (m) => /Content Security Policy|Refused to/.test(m.text()) && cspViolations.push(m.text()));
+const workerErrors = [];
+page.on('pageerror', (e) => workerErrors.push(`page: ${e.message}`));
+page.on('worker', (w) => w.on('console', (m) => m.type() === 'error' && workerErrors.push(`worker: ${m.text().slice(0, 300)}`)));
 page.setDefaultTimeout(20_000);
 const t0 = Date.now();
 const secs = (t = t0) => `${((Date.now() - t) / 1000).toFixed(0)}s`;
@@ -52,9 +55,12 @@ async function ask(agentLabel, question) {
   await page.getByLabel(new RegExp(`Your question for ${agentLabel}`)).fill(question);
   const t = Date.now();
   await page.getByRole('button', { name: 'Send' }).click();
-  await page.waitForFunction((n) => document.querySelectorAll('.chat-msg.chat-assistant').length > n &&
+  // Finish as soon as an answer is complete OR the UI shows an error (no waiting for the full timeout).
+  await page.waitForFunction((n) => document.querySelector('.chat-panel [role="alert"]') || (document.querySelectorAll('.chat-msg.chat-assistant').length > n &&
     ![...document.querySelectorAll('.chat-meta')].some((e) => e.textContent?.includes('Generating on this device')) &&
-    !document.querySelector('.chat-panel [role="status"]'), before, { timeout: 20 * 60_000, polling: 1000 });
+    !document.querySelector('.chat-panel [role="status"]')), before, { timeout: 20 * 60_000, polling: 1000 });
+  const alert = page.locator('.chat-panel [role="alert"]');
+  if (await alert.count()) throw new Error(`Model error shown in the UI after ${((Date.now() - t) / 1000).toFixed(0)}s: ${await alert.first().innerText()}`);
   const msg = page.locator('.chat-msg.chat-assistant').last();
   return {
     msg, ms: Date.now() - t,
@@ -133,6 +139,7 @@ record('no Content-Security-Policy violations', cspViolations.length === 0, cspV
 await browser.close();
 const failed = results.filter((r) => !r.pass).length;
 mkdirSync(path.join(here, 'results'), { recursive: true });
-writeFileSync(path.join(here, 'results', 'local-ai-data-results.json'), JSON.stringify({ date: new Date().toISOString(), results }, null, 2));
+writeFileSync(path.join(here, 'results', process.env.RESULTS_NAME ?? 'local-ai-data-results.json'), JSON.stringify({ date: new Date().toISOString(), results, workerErrors: workerErrors.slice(0, 20) }, null, 2));
+if (workerErrors.length) console.log('WORKER/PAGE ERRORS:', workerErrors.slice(0, 5).join(' | '));
 console.log(`SUMMARY: ${results.length - failed}/${results.length} passed, ${failed} failed (total ${secs()})`);
 process.exit(failed ? 1 : 0);

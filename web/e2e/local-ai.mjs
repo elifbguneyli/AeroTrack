@@ -94,8 +94,10 @@ async function startQwen() {
 }
 
 async function waitForAnswers(count, timeoutMs) {
-  await page.waitForFunction((n) => document.querySelectorAll('.chat-msg.chat-assistant .chat-meta').length >= n &&
-    ![...document.querySelectorAll('.chat-meta')].some((e) => e.textContent?.includes('Generating on this device')), count, { timeout: timeoutMs, polling: 1000 });
+  await page.waitForFunction((n) => document.querySelector('.chat-panel [role="alert"]') || (document.querySelectorAll('.chat-msg.chat-assistant .chat-meta').length >= n &&
+    ![...document.querySelectorAll('.chat-meta')].some((e) => e.textContent?.includes('Generating on this device'))), count, { timeout: timeoutMs, polling: 1000 });
+  const alert = page.locator('.chat-panel [role="alert"]');
+  if (await alert.count()) throw new Error(`Model error shown in the UI: ${await alert.first().innerText()}`);
 }
 
 try {

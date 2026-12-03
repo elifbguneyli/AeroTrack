@@ -62,7 +62,7 @@ export function TeamChat({ orchestrator, agents, history, onHistory, busy, setBu
         setStep(`${agent.firstName} (${agent.role}) is answering (${i + 1} of ${panel.length})…`);
         let streamed = '';
         setPending('');
-        const result = await answer(agent, [], q, { signal: ctrl.signal, data, maxTokens: 200, onToken: (t) => { streamed += t; setPending(streamed); } });
+        const result = await answer(agent, [], q, { signal: ctrl.signal, data, maxTokens: 200, onReset: () => { streamed = ''; setPending(''); }, onToken: (t) => { streamed += t; setPending(streamed); } });
         contributions.push({ agent, answer: result.text });
         result.sources.forEach((s) => allSources.add(s));
         thread = [...thread, { role: 'assistant', content: result.text, sources: result.sources, speaker: `${agent.firstName} · ${agent.role}`, modelId, at: new Date().toISOString() }];
@@ -72,7 +72,7 @@ export function TeamChat({ orchestrator, agents, history, onHistory, busy, setBu
       let streamed = '';
       setPending('');
       const summary = sanitizeAnswer(await ai.generate(buildConsolidationPrompt(orchestrator, q, contributions, data ? resultsForModel(data.results, 8) : undefined), {
-        maxTokens: 320, temperature: 0.3, signal: ctrl.signal, onToken: (t) => { streamed += t; setPending(streamed); },
+        maxTokens: 320, temperature: 0.3, signal: ctrl.signal, onReset: () => { streamed = ''; setPending(''); }, onToken: (t) => { streamed += t; setPending(streamed); },
       }));
       thread = [...thread, {
         role: 'assistant', content: summary || '(The model returned an empty summary.)', speaker: `${orchestrator.firstName} · consolidated answer`, modelId,

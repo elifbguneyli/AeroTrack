@@ -50,7 +50,7 @@ export function AgentChat({ agent, history, onHistory, busy, setBusy }: {
     setPending('');
     let streamed = '';
     try {
-      const result = await answer(agent, history, q, { signal: ctrl.signal, onPhase: setPhase, onToken: (t) => { streamed += t; setPending(streamed); } });
+      const result = await answer(agent, history, q, { signal: ctrl.signal, onPhase: setPhase, onReset: () => { streamed = ''; setPending(''); }, onToken: (t) => { streamed += t; setPending(streamed); } });
       onHistory([...withUser, {
         role: 'assistant', content: result.text, sources: result.sources, speaker: agent.firstName, modelId: ai.status.state === 'ready' ? ai.status.modelId : undefined,
         data: result.data?.results.map(({ title, summary, columns, rows, totalRows, notes }) => ({ title, summary, columns, rows, totalRows, notes })),

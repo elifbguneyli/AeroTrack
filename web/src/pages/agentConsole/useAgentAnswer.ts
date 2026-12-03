@@ -93,13 +93,13 @@ export function useAgentAnswer() {
       agent: AgentProfile,
       history: ChatMessage[],
       question: string,
-      opts: { onToken?: (t: string) => void; signal?: AbortSignal; maxTokens?: number; data?: PreparedData | null; onPhase?: (p: Phase) => void } = {},
+      opts: { onToken?: (t: string) => void; onReset?: () => void; signal?: AbortSignal; maxTokens?: number; data?: PreparedData | null; onPhase?: (p: Phase) => void } = {},
     ): Promise<AnswerResult> => {
       const data = opts.data === undefined ? await prepareData(question, { signal: opts.signal, onPhase: opts.onPhase }) : opts.data;
       opts.onPhase?.('answering');
       if (data) {
         const raw = await ai.generate(buildDataExplanationMessages(agent, question, data.results, history), {
-          maxTokens: opts.maxTokens ?? 360, temperature: 0.3, onToken: opts.onToken, signal: opts.signal,
+          maxTokens: opts.maxTokens ?? 360, temperature: 0.3, onToken: opts.onToken, onReset: opts.onReset, signal: opts.signal,
         });
         const text = sanitizeAnswer(raw);
         return {
@@ -111,7 +111,7 @@ export function useAgentAnswer() {
       const passages = retrieveFor(agent, index, question, 3);
       const business = buildBusinessContext(db, alerts, today, question);
       const prompt = buildAgentPrompt(agent, SKILLS, passages, business, history, question);
-      const text = sanitizeAnswer(await ai.generate(prompt.messages, { maxTokens: opts.maxTokens ?? 320, temperature: 0.4, onToken: opts.onToken, signal: opts.signal }));
+      const text = sanitizeAnswer(await ai.generate(prompt.messages, { maxTokens: opts.maxTokens ?? 320, temperature: 0.4, onToken: opts.onToken, onReset: opts.onReset, signal: opts.signal }));
       if (!text) throw new Error('The model returned an empty answer. Try rephrasing the question.');
       return { text, sources: prompt.sources };
     },

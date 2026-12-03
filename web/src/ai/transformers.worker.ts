@@ -30,6 +30,12 @@ if (onnx.wasm) {
 
 const fileBytes = new Map<string, { loaded: number; total: number }>();
 
+// Surface otherwise-silent failures (e.g. WASM traps or memory exhaustion in async ONNX Runtime code) to the page.
+ctx.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
+  const reason = event.reason instanceof Error ? `${event.reason.name}: ${event.reason.message}` : String(event.reason);
+  ctx.postMessage({ type: 'error', message: `Model worker failure: ${reason}` });
+});
+
 ctx.onmessage = async (event: MessageEvent<InMsg>) => {
   const msg = event.data;
   if (msg.type === 'abort') {

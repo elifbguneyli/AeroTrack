@@ -9,6 +9,8 @@ export interface GenerateOptions {
   maxTokens: number;
   temperature: number;
   onToken?: (text: string) => void;
+  /** Called when a failed attempt is discarded and the request is retried after an engine restart. */
+  onReset?: () => void;
   signal?: AbortSignal;
 }
 
@@ -31,6 +33,14 @@ export interface LocalEngine {
 
 export type EngineStatus =
   | { state: 'idle' }
-  | { state: 'downloading' | 'initializing'; modelId: ModelId; progress: LoadProgress }
+  | { state: 'downloading' | 'initializing'; modelId: ModelId; progress: LoadProgress; /** Shown while recovering a stalled engine. */ note?: string }
   | { state: 'ready'; modelId: ModelId; device: 'webgpu' | 'wasm' }
   | { state: 'error'; modelId: ModelId; message: string };
+
+/** The engine's runtime (e.g. the WASM worker) failed after loading; the provider restarts it from the cache. */
+export class EngineCrashedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EngineCrashedError';
+  }
+}

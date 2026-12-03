@@ -86,6 +86,7 @@ export function LocalAiPanel() {
 
       {busy ? (
         <div className="load-progress" role="status" aria-live="polite">
+          {status.note && <p className="warn-text">{status.note}</p>}
           <p>
             <strong>{status.state === 'downloading' ? (status.progress.fromCache ? 'Reading the model from browser storage…' : 'Downloading the model…') : 'Initializing the model on this device…'}</strong>{' '}
             {formatBytes(status.progress.loadedBytes)} of {formatBytes(status.progress.totalBytes)}
