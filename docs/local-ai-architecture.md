@@ -151,6 +151,15 @@ The real-inference browser test applies this exact CSP to every page and worker 
 - Generated agents and chats are stored unencrypted in `localStorage` on this device. They can be deleted in the
   console, and "Delete downloaded files" removes the cached models.
 
+### Reliability: worker crash and stall recovery
+- **Crash detection:** a worker error after loading rejects all pending requests (`EngineCrashedError`), and
+  uncaught worker errors are reported to the page.
+- **Stall detection:** a 4-minute inactivity watchdog (`INACTIVITY_MS`) catches generations that produce no output.
+- **Recovery:** the provider disposes the engine, restarts it from browser storage (no re-download, with the status
+  shown in the panel), and retries the request once. A second failure shows a clear error, with no retry loop.
+- **Figure check:** `numberCheck.ts` compares every number in AI-written data explanations with the computed data,
+  and warns when a figure is not supported by it.
+
 ## 6. Limitations
 1. Gemma 4 E2B needs WebGPU and was not executed in the sandbox (section 2).
 2. The fallback model gives simpler, sometimes generic answers and may fail to produce valid agent JSON.
@@ -160,6 +169,13 @@ The real-inference browser test applies this exact CSP to every page and worker 
 5. Agents created in the browser are not written to `.claude/agents/`. "Copy meta-agent command" hands one to
    Claude Code for that.
 6. Headers and CSP can only be confirmed on the deployed Netlify site (`curl -I`).
+7. With the 0.5B fallback, AI-written explanations of data are often vague and can contain invented figures. The
+   figure check flags those, and the tables are authoritative. Gemma 4 E2B is expected to do better, but this was
+   not measured.
+8. One CPU/WASM session stalled once after several consecutive generations. It was not reproduced afterwards; a
+   real crash or stall is recovered automatically, at the cost of a reload of about 30 seconds.
+9. Model-based query selection rarely produced valid JSON with the 0.5B model. The deterministic keyword router
+   covered all reference questions, and the answer states which component chose each query.
 
 ## 7. Sources (official documentation, read 2026-12-03)
 - LiteRT-LM Web API: https://developers.google.com/edge/litert-lm/js

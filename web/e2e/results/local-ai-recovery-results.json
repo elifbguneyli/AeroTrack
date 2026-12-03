@@ -1,0 +1,36 @@
+{
+  "date": "2026-12-03T17:16:19.136Z",
+  "results": [
+    {
+      "name": "fallback model ready (CPU/WASM)",
+      "pass": true,
+      "detail": "27s"
+    },
+    {
+      "name": "Q1 answered in the same session",
+      "pass": true,
+      "detail": "150s; 1 data table(s); 1363 chars: \" AI explanation (generated locally; recommendations are not documented facts) Findings: Open Purchase Orders: There were 3, 450, 000 USD wor…\""
+    },
+    {
+      "name": "Q2 answered in the same session",
+      "pass": true,
+      "detail": "156s; 1 data table(s); 860 chars: \" AI explanation (generated locally; recommendations are not documented facts) Findings: Overdue Orders: There were 1, 900, 000, 000 overdue …\""
+    },
+    {
+      "name": "Q3 answered in the same session",
+      "pass": true,
+      "detail": "155s; 1 data table(s); 457 chars: \" AI explanation (generated locally; recommendations are not documented facts) Findings: Overdue Orders: 1, 900, 000, 000, 000, 000, 000, 000…\""
+    },
+    {
+      "name": "Q4 answered in the same session",
+      "pass": true,
+      "detail": "72s; 1 data table(s); 659 chars: \" AI explanation (generated locally; recommendations are not documented facts) The user seems to be asking about an Air Track data set that c…\""
+    },
+    {
+      "name": "automatic restarts during the sequence",
+      "pass": true,
+      "detail": "0"
+    }
+  ],
+  "diagnostics": []
+}

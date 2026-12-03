@@ -265,3 +265,60 @@ reviewer completing missing fields.
 | Fallback model on WebGPU (q4f16) | No WebGPU adapter |
 | Real browsers other than Chromium; mobile devices; low-memory devices | Not available in the sandbox |
 | Netlify-served headers for the new CSP | Only verifiable after deploy (`curl -sI`) |
+
+## AI Experts data questions and worker recovery (2026-12-03)
+
+### Executed: unit and component tests (`cd web && npm run check`)
+**PASS: 23 files, 254/254 tests**; lint, typecheck and build OK. New or changed tests:
+- **Deterministic data queries** on the seeded store plus a user edit (`src/ai/dataQuery.test.tsx`, no model):
+  - open orders with documented reasons and "Reason not recorded";
+  - overdue by supplier;
+  - delayed repairs;
+  - outstanding spend;
+  - record lookup;
+  - query routing and selection parsing;
+  - handoff sanitising;
+  - Markdown rendering without HTML injection;
+  - the figure check (using strings captured from a real model run).
+- **Mocked engine:** recovery tests (`src/ai/LocalAiProvider.test.tsx`):
+  - crash → restart → retry succeeds;
+  - stall → watchdog → restart → retry;
+  - retry fails → clear error and no loop;
+  - ordinary errors → no restart.
+- **Mocked engine:** UI test (`src/pages/AgentConsolePage.test.tsx`). A data question shows the documented table,
+  "Reason not recorded", the labelled AI section and the figure-check warning; handoff lines are stripped.
+
+### Executed: REAL in-browser inference (Qwen2.5-0.5B on CPU/WASM, production CSP)
+| Run | Result | Notes |
+|---|---|---|
+| `e2e/local-ai-data.mjs`, 4 reference questions (before the recovery fix) | **18/19** | Q1, Q2 and Q4 tables matched independent recomputation exactly: 25 open orders (15 POs, 10 ROs), 23 with "Reason not recorded"; the user-edited PO-26-0016 showed its note; outstanding spend 202,473 USD. **Q3 FAILED:** the 4th generation in the session (after switching from Sofia to Kenji) produced no output, and the test waited the full 20-minute timeout. Results: `web/e2e/results/local-ai-data-results.json` |
+| `e2e/local-ai-recovery.mjs`, targeted regression: the same four questions in one session, ending with the one that stalled (after the fix) | **6/6** | All four questions answered with exact tables (Q3 in 155 s); **no stall reproduced**, 0 automatic restarts. Results: `web/e2e/results/local-ai-recovery-results.json` |
+
+### Root cause and fix
+- **Bug found:** after the model loaded, the worker's `onerror` handler was still the load handler. A runtime error
+  in the worker (for example a WASM trap or memory exhaustion) terminated the worker silently. The pending request
+  was then never resolved or rejected, which matches the observed 0% CPU and no output.
+- **Fix:**
+  - worker crashes now reject all pending requests immediately (`EngineCrashedError`);
+  - uncaught errors inside the worker are reported to the page;
+  - a 4-minute inactivity watchdog catches silent stalls;
+  - the provider then restarts the same engine from browser storage (no re-download) and retries the request once;
+  - if the retry also fails, a clear error is shown, with no loop;
+  - this works the same for Gemma (LiteRT-LM) and Qwen.
+- **Test fix:** the browser tests now finish as soon as the chat shows an error, instead of waiting out the timeout.
+- **Honest status:** the stall did not recur in the targeted run, so the exact trigger was not captured. The
+  recovery path is verified by the mocked tests, not by a reproduced real crash.
+
+### Observed AI-text quality (real runs)
+- The 0.5B model's explanations followed the required "Findings / Recommendations (AI-generated)" structure only
+  after the prompt scaffold and the compact key-column data view were added. It still **invented figures**, for
+  example "1, 900, 000, 000 overdue orders".
+- The new deterministic figure check flags any number in the AI text that does not occur in the documented data,
+  and the answer then shows a warning to rely on the tables. The tables, counts and totals remain exact and
+  authoritative.
+
+### NOT executed
+- Gemma 4 E2B on WebGPU (no adapter in the sandbox).
+- A real, forced worker crash.
+- The full `local-ai.mjs` and `local-ai-data.mjs` suites after the fix (skipped as instructed; only the failed
+  scenario was re-run).

@@ -54,7 +54,7 @@ export function AgentChat({ agent, history, onHistory, busy, setBusy }: {
       onHistory([...withUser, {
         role: 'assistant', content: result.text, sources: result.sources, speaker: agent.firstName, modelId: ai.status.state === 'ready' ? ai.status.modelId : undefined,
         data: result.data?.results.map(({ title, summary, columns, rows, totalRows, notes }) => ({ title, summary, columns, rows, totalRows, notes })),
-        queryInfo: result.data?.queryInfo, dataAsOf: result.data?.asOf, at: new Date().toISOString(),
+        queryInfo: result.data?.queryInfo, dataAsOf: result.data?.asOf, unsupportedNumbers: result.unsupportedNumbers, at: new Date().toISOString(),
       }]);
     } catch (err) {
       setError(ctrl.signal.aborted ? 'Generation stopped.' : err instanceof Error ? err.message : String(err));

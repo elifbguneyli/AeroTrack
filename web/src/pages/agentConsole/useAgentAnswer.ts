@@ -12,6 +12,7 @@ import { buildBusinessContext } from '../../ai/businessContext';
 import { buildDataExplanationMessages, buildQuerySelectionPrompt } from '../../ai/dataPrompts';
 import { extractRecordNumbers, parseQuerySelection, routeByKeywords, runQuery, type QueryRequest, type QueryResult } from '../../ai/dataQuery';
 import { useLocalAi } from '../../ai/localAiContext';
+import { findUnsupportedNumbers } from '../../ai/numberCheck';
 import { buildAgentPrompt, retrieveFor } from '../../ai/prompts';
 import { loadKnowledgeIndex, type Bm25Index } from '../../ai/retrieval';
 import { sanitizeAnswer } from '../../ai/sanitize';
@@ -41,6 +42,8 @@ export interface AnswerResult {
   text: string;
   sources: string[];
   data?: PreparedData;
+  /** Figures in the AI text that do not occur in the documented data (deterministic check). */
+  unsupportedNumbers?: string[];
 }
 
 export type Phase = 'selecting' | 'querying' | 'answering';
@@ -106,6 +109,7 @@ export function useAgentAnswer() {
           text: text || '_The model returned no explanation; the documented data above is complete._',
           sources: [`AeroTrack records (current application data, ${data.asOf})`, ...data.results.map((r) => `Query: ${r.title}`), `Agent definition: ${agent.sourcePath}`],
           data,
+          unsupportedNumbers: findUnsupportedNumbers(text, data.results),
         };
       }
       const passages = retrieveFor(agent, index, question, 3);

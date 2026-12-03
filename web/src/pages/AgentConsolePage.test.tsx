@@ -23,7 +23,7 @@ function mockReply(messages: ChatMessage[]): string {
   if (system.includes('has already computed the exact data')) {
     const persona = /You are (\w+)/.exec(system)?.[1] ?? 'unknown';
     // includes handoff boilerplate on purpose: it must be stripped before display
-    return `**Findings**\n- [mock engine] persona=${persona} explains the computed data\nREPORT T1 — DONE\nKnowledge to file: none\n\n**Recommendations (AI-generated, not documented)**\n1. Chase overdue suppliers`;
+    return `**Findings**\n- [mock engine] persona=${persona} explains the computed data; 1,900,000,000 orders are late\nREPORT T1 — DONE\nKnowledge to file: none\n\n**Recommendations (AI-generated, not documented)**\n1. Chase overdue suppliers`;
   }
   const persona = /You are (\w+)/.exec(system)?.[1] ?? 'unknown';
   return `[mock engine] persona=${persona}; question=${messages.at(-1)?.content ?? ''}`;
@@ -113,6 +113,7 @@ describe('AI Experts console with a MOCKED local engine', () => {
     expect(screen.getByText(/added by the keyword router: open_orders \(all\)/)).toBeInTheDocument();
     expect(screen.getByText('Findings').tagName).toBe('STRONG'); // Markdown rendered
     expect(screen.queryByText(/REPORT T1/)).not.toBeInTheDocument();
+    expect(screen.getByText(/figures that do not appear in the documented data \(1,900,000,000\)/)).toHaveClass('number-check');
     expect(screen.queryByText(/Knowledge to file/)).not.toBeInTheDocument();
   });
 

@@ -29,6 +29,8 @@ export interface StoredChatMessage extends ChatMessage {
   queryInfo?: string;
   /** When the data was computed (application date). */
   dataAsOf?: string;
+  /** Figures in the AI text not found in the documented data. */
+  unsupportedNumbers?: string[];
   modelId?: string;
   /** Persona name for "Ask the Whole Team" contributions. */
   speaker?: string;
@@ -143,6 +145,7 @@ function toMessage(v: unknown): StoredChatMessage | null {
     data: Array.isArray(o.data) ? o.data.map(toDataResult).filter((d): d is StoredDataResult => d !== null).slice(0, 4) : undefined,
     queryInfo: isStr(o.queryInfo) ? o.queryInfo.slice(0, 300) : undefined,
     dataAsOf: isStr(o.dataAsOf) ? o.dataAsOf.slice(0, 40) : undefined,
+    unsupportedNumbers: Array.isArray(o.unsupportedNumbers) ? strList(o.unsupportedNumbers).map((n) => n.slice(0, 40)).slice(0, 6) : undefined,
     at: isStr(o.at) ? o.at : '',
   };
 }

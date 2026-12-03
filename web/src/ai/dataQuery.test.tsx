@@ -152,3 +152,18 @@ describe('handoff sanitising and Markdown rendering', () => {
     expect(screen.getByText(/<script>alert\(1\)<\/script>/)).toBeInTheDocument();
   });
 });
+
+describe('figure check of AI text against documented data', () => {
+  it('accepts real figures however they are spaced and flags invented ones (strings captured from a real local-model run)', async () => {
+    const { findUnsupportedNumbers, numbersIn } = await import('./numberCheck');
+    const { db, alerts, today } = ctxFor();
+    const results = [runQuery({ id: 'open_orders' }, { db, alerts, today })];
+    const realCost = results[0]?.rows.find((r) => r[7] === '3,450,000 USD');
+    expect(realCost).toBeDefined(); // RO-26-0015 in the seed
+    expect(numbersIn('3, 450, 000 USD and 1 900 000')).toEqual([{ raw: '3, 450, 000', value: 3450000 }, { raw: '1 900 000', value: 1900000 }]);
+    // From the real Qwen2.5-0.5B outputs in web/e2e/results/local-ai-recovery-results.json:
+    expect(findUnsupportedNumbers('Findings: Open Purchase Orders: There were 3, 450, 000 USD worth', results)).toEqual([]);
+    expect(findUnsupportedNumbers('Findings: Overdue Orders: There were 1, 900, 000, 000 overdue orders', results)).toEqual(['1, 900, 000, 000']);
+    expect(findUnsupportedNumbers('Ask 2 suppliers; see step 3', results)).toEqual([]); // small numbers not checked
+  });
+});

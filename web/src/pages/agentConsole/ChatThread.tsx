@@ -54,6 +54,11 @@ export function ChatThread({ messages, pending, emptyText }: { messages: StoredC
             <div className="chat-text">
               {m.data && m.data.length > 0 && <p className="data-label ai-label"><Sparkles size={14} aria-hidden="true" /> AI explanation (generated locally; recommendations are not documented facts)</p>}
               <Markdown text={m.content} />
+              {m.unsupportedNumbers && m.unsupportedNumbers.length > 0 && (
+                <p className="warn-text number-check" role="note">
+                  Check failed: the AI explanation mentions figures that do not appear in the documented data ({m.unsupportedNumbers.join('; ')}). Rely on the tables above for exact values.
+                </p>
+              )}
             </div>
           ) : (
             <div className="chat-text chat-plain">{m.content}</div>

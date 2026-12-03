@@ -5,6 +5,7 @@ import type { StoredChatMessage } from '../../ai/localStore';
 import { resultsForModel } from '../../ai/dataPrompts';
 import { buildConsolidationPrompt, pickSpecialists } from '../../ai/prompts';
 import { sanitizeAnswer } from '../../ai/sanitize';
+import { findUnsupportedNumbers } from '../../ai/numberCheck';
 import { suggestedQuestionsFor } from '../../agents/suggestedQuestions';
 import type { AgentProfile } from '../../lib/agentParser';
 import { ChatThread } from './ChatThread';
@@ -65,7 +66,7 @@ export function TeamChat({ orchestrator, agents, history, onHistory, busy, setBu
         const result = await answer(agent, [], q, { signal: ctrl.signal, data, maxTokens: 200, onReset: () => { streamed = ''; setPending(''); }, onToken: (t) => { streamed += t; setPending(streamed); } });
         contributions.push({ agent, answer: result.text });
         result.sources.forEach((s) => allSources.add(s));
-        thread = [...thread, { role: 'assistant', content: result.text, sources: result.sources, speaker: `${agent.firstName} · ${agent.role}`, modelId, at: new Date().toISOString() }];
+        thread = [...thread, { role: 'assistant', content: result.text, sources: result.sources, speaker: `${agent.firstName} · ${agent.role}`, modelId, unsupportedNumbers: result.unsupportedNumbers, at: new Date().toISOString() }];
         onHistory(thread);
       }
       setStep(`${orchestrator.firstName} is consolidating…`);
@@ -76,7 +77,8 @@ export function TeamChat({ orchestrator, agents, history, onHistory, busy, setBu
       }));
       thread = [...thread, {
         role: 'assistant', content: summary || '(The model returned an empty summary.)', speaker: `${orchestrator.firstName} · consolidated answer`, modelId,
-        sources: [`Contributions from: ${contributions.map((c) => c.agent.firstName).join(', ')}`, ...allSources], at: new Date().toISOString(),
+        sources: [`Contributions from: ${contributions.map((c) => c.agent.firstName).join(', ')}`, ...allSources],
+        unsupportedNumbers: data ? findUnsupportedNumbers(summary, data.results) : undefined, at: new Date().toISOString(),
       }];
       onHistory(thread);
     } catch (err) {
