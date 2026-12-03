@@ -26,7 +26,7 @@ export class LiteRtGemmaEngine implements LocalEngine {
     const stream = await fetchModelToCache(GEMMA_URL, GEMMA_BYTES, onProgress, signal);
     onProgress({ phase: 'initializing', loadedBytes: GEMMA_BYTES, totalBytes: GEMMA_BYTES, fromCache: true });
     const lib = await import('@litert-lm/core');
-    await lib.loadLiteRtLm(LITERT_WASM_BASE);
+    await lib.getOrLoadGlobalLiteRtLm(LITERT_WASM_BASE); // safe to call again after unload/reload in the same tab
     this.engine = await lib.Engine.create({ model: stream, mainExecutorSettings: { maxNumTokens: 8192 } });
   }
 

@@ -6,7 +6,7 @@ import { AGENTS, SKILLS } from '../agents/registry';
 import { checkDevice, blockersFor, deviceFor, type DeviceReport } from './compat';
 import { fetchModelToCache, MODEL_CACHE } from './download';
 import { draftToProfile, loadChats, loadCustomAgents, saveChats, saveCustomAgents, slugify, CHATS_KEY, CUSTOM_AGENTS_KEY } from './localStore';
-import { GEMMA_URL, MODELS, ORT_VERSION, formatBytes } from './models';
+import { GEMMA_URL, LITERT_VERSION, MODELS, formatBytes } from './models';
 import { buildAgentPrompt, buildConsolidationPrompt, buildGeneratorPrompt, parseGeneratedAgent, pickSpecialists, retrieveFor } from './prompts';
 import { Bm25Index, chunkMarkdown, loadKnowledgeIndex } from './retrieval';
 import pkgLock from '../../package-lock.json';
@@ -46,9 +46,9 @@ describe('model catalogue', () => {
     expect(formatBytes(519_137_249)).toBe('519 MB');
   });
 
-  it('pins the ONNX Runtime CDN path to the installed onnxruntime-web version', () => {
+  it('pins the LiteRT-LM CDN runtime path to the installed @litert-lm/core version', () => {
     const lock = pkgLock as { packages: Record<string, { version?: string }> };
-    expect(lock.packages['node_modules/onnxruntime-web']?.version).toBe(ORT_VERSION);
+    expect(lock.packages['node_modules/@litert-lm/core']?.version).toBe(LITERT_VERSION);
   });
 });
 

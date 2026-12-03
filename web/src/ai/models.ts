@@ -36,10 +36,13 @@ export const QWEN_REVISION = '22942cb7d7ba4cc81bb4673549ca4d4614469b5e';
 const QWEN_SIDE_FILES = 7_031_673 + 7_849 + 678 + 242;
 export const QWEN_DTYPE = { webgpu: 'q4f16', wasm: 'q8' } as const;
 
-/** Pinned runtime asset locations (the libraries' official CDN defaults, exact versions). */
-export const LITERT_WASM_BASE = 'https://cdn.jsdelivr.net/npm/@litert-lm/core@0.20.0/wasm/';
-export const ORT_VERSION = '1.31.0-dev.20260914-8d85527a0';
-export const ORT_WASM_BASE = `https://cdn.jsdelivr.net/npm/onnxruntime-web@${ORT_VERSION}/dist/`;
+/**
+ * LiteRT-LM WASM runtime: the library's official CDN default, pinned to the installed version (4 variants, ~120 MB,
+ * are not self-hosted to keep the Netlify deploy small; see docs/local-ai-architecture.md and security review S-10).
+ * The ONNX Runtime used by the fallback is self-hosted (bundled by Vite).
+ */
+export const LITERT_VERSION = '0.20.0';
+export const LITERT_WASM_BASE = `https://cdn.jsdelivr.net/npm/@litert-lm/core@${LITERT_VERSION}/wasm/`;
 
 export const MODELS: Record<ModelId, ModelInfo> = {
   'gemma-4-e2b': {

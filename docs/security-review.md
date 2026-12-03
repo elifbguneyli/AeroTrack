@@ -135,3 +135,46 @@ F-01..F-07 closed or superseded. Conditions and recommendations:
 3. S-02..S-05 in the next small change set; S-06..S-09 optional or post-deploy.
 
 Re-review trigger: any new dependency, any network call, an import feature (SEC-11 v2 conditions), or the v2 backend.
+
+## 9. Re-review: local in-browser AI (2026-12-03)
+
+Owner: Zara · Task: T19 · Scope: uncommitted working tree — `web/src/ai/*`, `web/src/pages/agentConsole/*`,
+`web/src/pages/AgentConsolePage.tsx`, `netlify.toml` (CSP), `web/package.json` (+`@litert-lm/core` 0.20.0,
+`@huggingface/transformers` 4.3.2), `docs/local-ai-architecture.md`. Trigger: §8 re-review rule (new deps + network calls).
+
+| Check | Evidence | Result |
+|---|---|---|
+| CSP `script-src` jsDelivr paths | LiteRT injects a classic `<script crossorigin=anonymous>` from `LITERT_WASM_BASE` (`@litertjs/wasm-utils/dist/index.js:6`, `litertEngine.ts:29`); ORT `.mjs` imported in the worker (`transformers.worker.ts:24`) | Needed; scoped to 2 exact-version dirs |
+| `'wasm-unsafe-eval'` | Required for `WebAssembly.instantiate*`; does not allow JS `eval` | Needed, minimal |
+| `connect-src` HF + `*.hf.co` + 2 paths | `GEMMA_URL` (`models.ts:28`) and Transformers.js `resolve/<rev>` redirect to `*.hf.co` CDNs; `.wasm` fetched from the pinned dirs | Needed; `*.hf.co` is the narrowest wildcard that survives HF's CDN redirects |
+| `worker-src 'self'` | Only `new Worker(new URL('./transformers.worker.ts'…))` (`transformersEngine.ts:20`); ORT `numThreads=1`, `proxy=false` (`transformers.worker.ts:25-26`) | Needed, minimal |
+| Network sinks in `web/src` | grep `fetch(|XMLHttpRequest|WebSocket|sendBeacon|EventSource|importScripts` → only `download.ts:42` (model GET, `credentials:'omit'`, `mode:'cors'`); worker sends questions only via `postMessage` to the main thread | PASS — no question, history or business data leaves the browser |
+| Library fetches | Transformers.js uses default fetch (`same-origin` credentials → none cross-origin); LiteRT receives a stream, its HF cache fetch (`model-cache/hugging_face.js:173`) is not used | PASS |
+| `npm audit --omit=dev` / full `npm audit` | `found 0 vulnerabilities` (both) | PASS (point-in-time) |
+| Licences / size | `@litert-lm/core` Apache-2.0, 117 MB on disk (4 WASM variants 24–36 MB); `@huggingface/transformers` Apache-2.0, 16 MB; `onnxruntime-web` MIT 141 MB; transitive `onnxruntime-node` MIT (548 MB, `postinstall`), `sharp` Apache-2.0 | Permissive; heavy install tree |
+| HTML sinks | grep `dangerouslySetInnerHTML|innerHTML|insertAdjacentHTML|document.write|eval(` → 0 in `web/src`; output rendered as `{m.content}` (`ChatThread.tsx:15`) | PASS |
+| Storage parsing / prototype pollution | `localStore.ts:76-131` rebuilds objects field by field, key regex `^[a-z0-9-]{1,60}$`; scratchpad adversarial Vitest (`__proto__`, `constructor`, extra keys, XSS strings) 3/3 pass; `src/ai` tests 13/13 pass | PASS (see S-15) |
+| Download integrity / quota | Size enforced in `flush()` (`download.ts:52-55`), failed streams are not cached; quota pre-check `compat.ts:69`; SHA-256 constant `models.ts:30` is never used | Partial (S-12) |
+| Browser e2e evidence | `web/e2e/results/local-ai-results.json`: "unexpected error" timeout, "1 requests checked", 403 console error | Not valid evidence (S-14) |
+
+| ID | Sev | Location | Scenario | Recommendation | Status |
+|---|---|---|---|---|---|
+| S-10 | Medium | `litertEngine.ts:29`, `transformers.worker.ts:24`, `netlify.toml` CSP | Runtime JS/WASM is fetched from jsDelivr at run time with no SRI (dynamic loads cannot carry `integrity`). A CDN or npm-mirror compromise runs code in the app origin: it can read `localStorage` (business data, chats) and send it out via `connect-src` (e.g. authenticated POST to an attacker's huggingface.co repo). npm versions are immutable, so the residual risk is the CDN itself | Self-host from `node_modules` (lockfile `sha512`-verified) and drop jsDelivr from the CSP. ORT costs ~0 extra: Vite already emits `ort-wasm-simd-threaded.asyncify-*.wasm` (27 MB) into `dist/assets`. LiteRT: copy only the variants actually selected (~24–36 MB each). Trade-off: larger deploy; Netlify large-file limits `[NEEDS VERIFICATION]` | Open |
+| S-11 | Low | `netlify.toml` CSP | CSP3 ignores the path part of a source after a redirect, so the jsDelivr path pins only hold for the first hop; `https://huggingface.co` / `*.hf.co` are broad egress hosts | Accept (exploitation needs prior script injection, which React prevents); resolved by S-10 for jsDelivr | Accepted |
+| S-12 | Low | `models.ts:30`, `download.ts:52` | Only byte length is checked; a substituted file of the same size would be cached. Mitigated by commit-pinned `resolve/<rev>` URLs and TLS | Verify `GEMMA_SHA256` with an incremental hash in the `TransformStream` before `cache.put`, or delete the unused constant | Open |
+| S-13 | Low | `LocalAiPanel.tsx:31` | "Delete downloaded files" is shown only in the `ready` state; after an init failure (e.g. GPU memory) 2.34 GB remains with no in-app deletion | Show the delete action whenever `isCached()` is true, including `error`/`idle` | Open |
+| S-14 | Low | `web/e2e/results/local-ai-results.json` | The privacy and CSP checks "passed" after the run aborted (1 request seen), so they prove nothing | Fix the device-report wait, re-run; do not cite this file as evidence until it checks a real download | Open (QA) |
+| S-15 | Low | `localStore.ts:79,89-92` | Stored custom-agent `id` only needs the `custom-` prefix (no charset/length); `personality`/`communicationStyle`/`workingApproach`/`collaboration` are unbounded and flow into the system prompt and GitHub links | Apply `^custom-[a-z0-9-]{1,40}$` and 300-character caps on read, as `parseGeneratedAgent` does | Open |
+| S-16 | Low | `prompts.ts:39-75`, `AgentGenerator.tsx:71-75` | Prompt injection: system prompt mixes repo docs (build-time, trusted), user-editable business fields and model-generated agent text. No tools or network, so impact is misleading answers or guardrail-breaking wording. The model-generated draft is pasted into a `claude --agent meta-agent` command (shell-quoted, `agentPrompts.ts:18`), which carries untrusted text to a tool-using agent | Show the full command before copying and label it "model-generated — review before running"; optionally flag forbidden guardrail phrases (`airworthy`, `return to service`) in model output | Open |
+| S-17 | Low | `web/package-lock.json` | `@huggingface/transformers` pulls `onnxruntime-node` (postinstall downloads native binaries) and `sharp` into every `npm ci`, though neither ships to the browser; `onnxruntime-web` is a `-dev` prerelease | Keep exact pins; consider `overrides` or `--ignore-scripts` for unused native packages in CI; watch for a stable ORT release | Open |
+
+Storage note: models stay in the Cache API (`aerotrack-local-models-v1`, 2,340,870,772 B; `transformers-cache`, ~0.5 GB);
+`removeDownloaded` deletes both (`LocalAiProvider.tsx:81-89`). Not a security issue but found while reviewing: a second
+Gemma load in the same tab calls `loadLiteRtLm()` again, which throws "already loading / loaded"
+(`load_litertlm.js:38-40`), so unload-then-restart fails until the page is reloaded (→ QA/Diego).
+
+**Sign-off (T19): APPROVED for the local AI feature — 0 Critical, 0 High.** Conditions: S-10 (Medium) is planned
+before the next public demo, or explicitly accepted by the user as R-7 "runtime code from a pinned public CDN";
+S-14 is re-run before this section is cited as runtime proof; S-12, S-13, S-15, S-16 and S-17 go into the next small
+change set. R-4 still applies: confirm the new CSP on the deployed site with `curl -sI` and a console check on
+`/ai-experts`.

@@ -63,8 +63,7 @@ flowchart LR
   G --> DL[download.ts<br/>fetch with progress → Cache API → stream]
   DL --> HF[(huggingface.co / *.hf.co)]
   Q --> HF
-  G -. WASM runtime .-> CDN[(cdn.jsdelivr.net pinned paths)]
-  Q -. WASM runtime .-> CDN
+  G -. WASM runtime .-> CDN[(cdn.jsdelivr.net pinned LiteRT-LM path)]
   PROV --> LS[(localStorage: chats, generated agents)]
 ```
 
@@ -74,28 +73,32 @@ flowchart LR
 | `web/src/ai/compat.ts` | Real device checks: WebGPU adapter, `shader-f16`, storage estimate, `deviceMemory`, Cache API, Workers |
 | `web/src/ai/download.ts` | Consent-gated download with byte progress into Cache API `aerotrack-local-models-v1`; size check; cached reloads |
 | `web/src/ai/litertEngine.ts` | Gemma 4 E2B: `loadLiteRtLm(pinned CDN)`, `Engine.create({model: cached stream})`, one conversation per request with history in `preface`, streaming, cancel |
-| `web/src/ai/transformers.worker.ts`, `transformersEngine.ts` | Qwen fallback in a Web Worker; ONNX Runtime WASM from its pinned CDN path, single-threaded, no blob scripts; streaming via `TextStreamer`; interruptible |
+| `web/src/ai/transformers.worker.ts`, `transformersEngine.ts` | Qwen fallback in a Web Worker; ONNX Runtime WASM **self-hosted** (bundled by Vite from the installed `onnxruntime-web`), single-threaded, no blob scripts; streaming via `TextStreamer`; interruptible |
 | `web/src/ai/retrieval.ts` | Markdown chunking and BM25 search over `docs/01–13`, v1 deliverables, `.claude/skills/*/SKILL.md` and `knowledge/**`, boosted for the agent's own research and skills |
 | `web/src/ai/prompts.ts` | Agent system prompt, guardrails, `[S#]` source tags, specialist selection, consolidation prompt, generator prompt and JSON parsing |
 | `web/src/ai/localStore.ts` | Validated `localStorage` persistence for chats and generated agents; tampered data is ignored |
 | `web/src/ai/LocalAiProvider.tsx` | One engine per session: load, cancel, unload, delete downloaded files, generate |
 
-### Why the WASM runtimes load from a pinned CDN path
-Both libraries load their WebAssembly runtime from jsDelivr by default `[VERIFIED in package source]`. Self-hosting
-would add about 120 MB (four LiteRT-LM WASM variants) plus about 27 MB (ONNX Runtime) to every Netlify deploy, and
-Netlify's limits for very large static files were not confirmed `[NEEDS VERIFICATION]`. The app therefore uses the
-official CDN, pinned to the exact installed versions (`@litert-lm/core@0.20.0`,
-`onnxruntime-web@1.31.0-dev.20260914-8d85527a0`, with a unit test that keeps the pin in sync with
-`package-lock.json`). The CSP allows **only those two directory paths**. These files are runtime code; no
-conversation data is sent there. Vite still emits an unused copy of the ONNX Runtime `.wasm` (about 27 MB) into
-`dist/assets` because Transformers.js references it. Self-hosting is a possible future hardening step.
+### Runtime hosting
+- **ONNX Runtime (fallback): self-hosted.** The worker imports `ort-wasm-simd-threaded.asyncify.{mjs,wasm}` from the
+  installed `onnxruntime-web` with Vite `?url` imports, so the files ship in `dist/assets` (about 27 MB) and load from
+  `'self'`. This follows security review S-10.
+- **LiteRT-LM (Gemma): pinned official CDN.** LiteRT-LM picks one of four WASM variants at runtime (about 120 MB
+  together). To keep the Netlify deploy small, and because Netlify's limits for very large static files were not
+  confirmed `[NEEDS VERIFICATION]`, it loads from its official default CDN pinned to the installed version
+  (`https://cdn.jsdelivr.net/npm/@litert-lm/core@0.20.0/wasm/`). A unit test keeps the pin in sync with
+  `package-lock.json`.
+  - **Residual risk (S-10):** there is no Subresource Integrity check for these dynamically injected scripts.
+  - **Mitigation:** an immutable, version-pinned path, plus a CSP limited to that one directory.
+  - **Hardening option:** self-host the two variants Gemma needs on WebGPU browsers (`litertlm_wasm_internal.*` and
+    `litertlm_wasm_compat_asyncify.*`, about 60 MB).
 
 ## 4. Content Security Policy (`netlify.toml`)
 
 | Directive | Value | Why |
 |---|---|---|
-| `script-src` | `'self' 'wasm-unsafe-eval'` + the two pinned jsDelivr paths | App code; WebAssembly compilation (not JS eval); pinned runtime loaders |
-| `connect-src` | `'self' https://huggingface.co https://*.hf.co` + the two pinned jsDelivr paths | Model downloads (Hugging Face redirects to its `*.hf.co` CDN, e.g. `us.aws.cdn.hf.co`) and runtime `.wasm` fetches |
+| `script-src` | `'self' 'wasm-unsafe-eval'` + the pinned LiteRT-LM jsDelivr path | App code and the self-hosted ONNX Runtime; WebAssembly compilation (not JS eval); the LiteRT-LM loader |
+| `connect-src` | `'self' https://huggingface.co https://*.hf.co` + the pinned LiteRT-LM jsDelivr path | Model downloads (Hugging Face redirects to its `*.hf.co` CDN, e.g. `us.aws.cdn.hf.co`) and the LiteRT-LM `.wasm` fetch |
 | `worker-src` | `'self'` | The Transformers.js worker bundle (previously `'none'`) |
 | others | unchanged | `default-src 'self'`, `frame-ancestors 'none'`, `object-src 'none'`, `base-uri 'none'` |
 

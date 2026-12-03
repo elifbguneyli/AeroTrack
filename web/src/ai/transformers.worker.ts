@@ -5,7 +5,9 @@
  * -> token*, done|error ; {type:'abort'}.
  */
 import { env, InterruptableStoppingCriteria, pipeline, TextStreamer, type TextGenerationPipeline } from '@huggingface/transformers';
-import { ORT_WASM_BASE, QWEN_DTYPE, QWEN_REPO, QWEN_REVISION } from './models';
+import ortMjsUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url';
+import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url';
+import { QWEN_DTYPE, QWEN_REPO, QWEN_REVISION } from './models';
 
 type InMsg =
   | { type: 'load'; device: 'webgpu' | 'wasm' }
@@ -16,12 +18,12 @@ const ctx = self as unknown as DedicatedWorkerGlobalScope;
 let generator: TextGenerationPipeline | null = null;
 const stopping = new InterruptableStoppingCriteria();
 
-// Load the ONNX Runtime WASM from its pinned official CDN path (no blob: scripts), single-threaded.
+// Self-hosted ONNX Runtime WASM (bundled by Vite from the installed onnxruntime-web), no blob: scripts, single-threaded.
 env.allowLocalModels = false;
 env.useWasmCache = false;
 const onnx = env.backends.onnx as { wasm?: { wasmPaths?: unknown; numThreads?: number; proxy?: boolean } };
 if (onnx.wasm) {
-  onnx.wasm.wasmPaths = { mjs: `${ORT_WASM_BASE}ort-wasm-simd-threaded.asyncify.mjs`, wasm: `${ORT_WASM_BASE}ort-wasm-simd-threaded.asyncify.wasm` };
+  onnx.wasm.wasmPaths = { mjs: new URL(ortMjsUrl, self.location.href).href, wasm: new URL(ortWasmUrl, self.location.href).href };
   onnx.wasm.numThreads = 1;
   onnx.wasm.proxy = false;
 }

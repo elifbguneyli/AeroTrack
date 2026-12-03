@@ -13,6 +13,7 @@ export function LocalAiPanel() {
   const { status, device } = ai;
   const [choice, setChoice] = useState<ModelId>('gemma-4-e2b');
   const [consent, setConsent] = useState(false);
+  const [removed, setRemoved] = useState(false);
   const consentId = useId();
   const busy = status.state === 'downloading' || status.state === 'initializing';
   const target = device ? deviceFor(choice, device) : null;
@@ -103,6 +104,10 @@ export function LocalAiPanel() {
             <Download size={16} aria-hidden="true" /> Download and start
           </button>
           <p className="field-hint"><HardDrive size={12} aria-hidden="true" /> Already downloaded models load from browser storage without downloading again.</p>
+          <button type="button" className="btn btn-ghost" onClick={() => void ai.removeDownloaded().then(() => setRemoved(true))}>
+            <Trash2 size={16} aria-hidden="true" /> Delete downloaded model files
+          </button>
+          {removed && <p className="field-hint" role="status">Downloaded model files were deleted from this browser.</p>}
         </div>
       )}
     </section>
