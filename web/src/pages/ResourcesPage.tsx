@@ -23,6 +23,8 @@ const LIBRARIES: Resource[] = [
   { title: 'Testing Library', description: 'Accessible, user-centred component testing utilities.', href: 'https://testing-library.com/docs/react-testing-library/intro/' },
   { title: 'ESLint', description: 'Linting, including accessibility rules.', href: 'https://eslint.org/docs/latest/' },
   { title: 'Netlify docs', description: 'Static hosting and deployment of the demo.', href: 'https://docs.netlify.com' },
+  { title: 'LiteRT-LM Web API', description: 'Google AI Edge runtime that runs Gemma 4 E2B in the browser on WebGPU (AI Experts).', href: 'https://developers.google.com/edge/litert-lm/js' },
+  { title: 'Transformers.js', description: 'Runs the small fallback model in a Web Worker on WebGPU or CPU (AI Experts).', href: 'https://huggingface.co/docs/transformers.js/en/index' },
 ];
 
 // URLs copied from docs/13-sources.md.
@@ -58,13 +60,13 @@ const RESEARCH_DOCS = [
   '13 Consolidated sources',
 ];
 
-// Evaluated for the planned in-browser AI engine of the AI Experts console (docs/local-ai-architecture.md). Not yet used.
+// Local in-browser AI used by the AI Experts console (docs/local-ai-architecture.md).
 const LOCAL_AI: Resource[] = [
   { title: 'Gemma 4 model overview', description: 'Gemma 4 sizes, context windows and memory requirements.', href: 'https://gemma.ai/models/gemma-4/' },
-  { title: 'LiteRT-LM Web API', description: 'Google AI Edge runtime for Gemma models in the browser with WebGPU.', href: 'https://developers.google.com/edge/litert-lm/js' },
-  { title: 'Gemma 4 E2B web model (LiteRT-LM)', description: 'Model files, web benchmark and size for in-browser use.', href: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm' },
+  { title: 'Gemma 4 E2B web model (LiteRT-LM)', description: 'Primary local model: files, web benchmark, size and Apache-2.0 licence.', href: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm' },
+  { title: 'Qwen2.5-0.5B-Instruct (ONNX)', description: 'Small fallback model for devices without WebGPU (Apache-2.0).', href: 'https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct' },
   { title: 'Transformers.js WebGPU guide', description: 'Running ONNX models in the browser on WebGPU.', href: 'https://huggingface.co/docs/transformers.js/en/guides/webgpu' },
-  { title: 'WebLLM', description: 'In-browser LLM engine with an OpenAI-compatible API.', href: 'https://github.com/mlc-ai/web-llm' },
+  { title: 'WebLLM', description: 'Evaluated alternative in-browser engine (not used).', href: 'https://github.com/mlc-ai/web-llm' },
   { title: 'WebGPU browser support', description: 'Current WebGPU support by browser and platform.', href: 'https://caniuse.com/webgpu' },
 ];
 
@@ -113,7 +115,7 @@ export default function ResourcesPage() {
           </ul>
         </li>
       </Section>
-      <Section id="res-local-ai" title="Local AI research (planned, not yet used)" items={LOCAL_AI} />
+      <Section id="res-local-ai" title="Local AI models and research" items={LOCAL_AI} />
       <Section id="res-assignment" title="Assignment guide" items={ASSIGNMENT} />
     </>
   );

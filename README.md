@@ -8,14 +8,23 @@ repair (MRO) and international logistics for a small materials team.
 ## Features
 Dashboard, Procurement, Spare Parts, Repairs, Logistics, Suppliers, Alerts, AI Experts, Resources, Settings.
 
-**AI Experts (Agent Console):** browse the 18 project agents from `.claude/agents/` (persona, model, skills, knowledge
-folder, research), pick suggested business questions, and copy a ready-to-run Claude Code command
-(`claude --agent <id> '...'`) or a prompt with context. "Ask the Whole Team" routes to the orchestrator and "Create New
-Agent" prepares a request for the meta agent. No AI model runs in the browser yet and no answers are simulated; the
-recommended key-free local AI design (Gemma 4 E2B on WebGPU) is in [docs/local-ai-architecture.md](docs/local-ai-architecture.md).
+**AI Experts (local AI agent console):** chat with the 18 project agents from `.claude/agents/` using a small
+language model that runs **entirely in your browser**. There are no API keys, no paid APIs and no cloud AI service, and
+conversations never leave your device.
+- **Models:** Gemma 4 E2B on Google LiteRT-LM (WebGPU, 2.34 GB download), or the small fallback Qwen2.5-0.5B-Instruct
+  on Transformers.js (≈ 0.5 GB, runs on WebGPU or the CPU).
+- **Consent first:** nothing is downloaded until you tick the consent box. Then you see download progress,
+  initialisation status and a device compatibility report.
+- **Grounded answers:** each agent answers from its persona, instructions, skills, knowledge folder, the research
+  documents and your AeroTrack synthetic data, and lists the sources it used. History is kept in this browser.
+- **Ask the Whole Team:** relevant specialist personas answer, then the orchestrator consolidates. All personas share
+  one local model.
+- **Create New Agent:** the model drafts a new expert; you review, edit and approve it, and it is saved in this
+  browser and ready to chat.
+- Details, model evaluation and the security policy: [docs/local-ai-architecture.md](docs/local-ai-architecture.md).
 
 ## Tech stack
-React 19, TypeScript, Vite, React Router, Recharts, lucide-react; Vitest + Testing Library; ESLint. Static hosting on Netlify.
+React 19, TypeScript, Vite, React Router, Recharts, lucide-react; local AI with `@litert-lm/core` (Gemma 4 E2B) and `@huggingface/transformers` (fallback model); Vitest + Testing Library; ESLint. Static hosting on Netlify.
 
 ## Local development
 Prerequisite: Node 22.
@@ -53,7 +62,9 @@ netlify init                      # or: netlify deploy --build   (draft deploy)
 netlify deploy --build --prod
 ```
 
-**Post-deploy checks:** (1) open a deep link and refresh, no 404; (2) `curl -sI <site-url>` shows CSP, COOP, CORP, HSTS and the other headers; (3) theme toggle persists and there is no flash; (4) edits persist after reload and Settings reset works. Details and rollback: [runbook](docs/devops/runbook.md), [environments](docs/devops/environments.md).
+**Local AI on Netlify:** no API keys or environment variables are needed. Model weights are not part of the deploy: the browser downloads them from Hugging Face after the user consents. The WASM runtimes load from pinned jsDelivr paths allowed by the CSP in `netlify.toml`.
+
+**Post-deploy checks:** (1) open a deep link and refresh, no 404; (2) `curl -sI <site-url>` shows CSP, COOP, CORP, HSTS and the other headers; (3) theme toggle persists and there is no flash; (4) edits persist after reload and Settings reset works; (5) on a WebGPU laptop, open AI Experts, start Gemma 4 E2B and ask one question (check the browser console for CSP errors). Details and rollback: [runbook](docs/devops/runbook.md), [environments](docs/devops/environments.md).
 
 ## Documentation
 - [Product requirements](docs/product-requirements.md)

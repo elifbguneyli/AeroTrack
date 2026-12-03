@@ -1,69 +1,152 @@
-import { screen, waitFor, within } from '@testing-library/react';
+/**
+ * MOCKED COMPONENT TESTS for the AI Experts console. The engine modules and device check are replaced by test
+ * doubles so the UI flows (consent, progress, chat, team, generator, persistence, errors) run without downloading a
+ * model. The mock echoes facts from the prompt it receives; it is never shipped. Real inference: web/e2e/local-ai.mjs.
+ */
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
+import type { ChatMessage, GenerateOptions, LoadProgress } from '../ai/types';
 
-function stubClipboard() {
-  const writeText = vi.fn().mockResolvedValue(undefined);
-  Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
-  return writeText;
+const engineState = vi.hoisted(() => ({
+  failLoad: false,
+  failGenerate: false,
+  calls: [] as ChatMessage[][],
+  generatorReply: '{"firstName":"Lena","role":"Lease Return Specialist","personality":"Calm and exact.","communicationStyle":"Checklists.","workingApproach":"Records first.","responsibilities":["Check lease return records"],"expertise":["LLP back-to-birth records"],"instructions":"Never make airworthiness determinations."}',
+}));
+
+function mockReply(messages: ChatMessage[]): string {
+  const system = messages[0]?.content ?? '';
+  if (system.includes('design AI expert personas')) return engineState.generatorReply;
+  const persona = /You are (\w+)/.exec(system)?.[1] ?? 'unknown';
+  return `[mock engine] persona=${persona}; question=${messages.at(-1)?.content ?? ''}`;
 }
 
-describe('AgentConsolePage (AI Experts)', () => {
-  it('is reachable from the sidebar and lists every agent', () => {
+vi.mock('../ai/transformersEngine', () => ({
+  TransformersQwenEngine: class {
+    readonly modelId = 'qwen2.5-0.5b';
+    constructor(readonly device: 'webgpu' | 'wasm') {}
+    async load(onProgress: (p: LoadProgress) => void) {
+      onProgress({ phase: 'downloading', loadedBytes: 100, totalBytes: 200, fromCache: false });
+      if (engineState.failLoad) throw new Error('Model download failed (HTTP 403).');
+      onProgress({ phase: 'initializing', loadedBytes: 200, totalBytes: 200, fromCache: false });
+    }
+    async generate(messages: ChatMessage[], options: GenerateOptions) {
+      engineState.calls.push(messages);
+      if (engineState.failGenerate) throw new Error('Out of memory while generating.');
+      const text = mockReply(messages);
+      options.onToken?.(text);
+      return text;
+    }
+    async dispose() {}
+  },
+}));
+
+vi.mock('../ai/compat', async (orig) => ({
+  ...(await orig<typeof import('../ai/compat')>()),
+  checkDevice: async () => ({ webgpu: false, webgpuDetail: 'WebGPU is not available in this browser.', shaderF16: false, cacheApi: true, worker: true, storageFreeBytes: 5e9 }),
+}));
+
+async function startEngine(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByLabelText(/Qwen2.5 0.5B/));
+  const start = screen.getByRole('button', { name: /Download and start/ });
+  expect(start).toBeDisabled(); // consent required
+  await user.click(screen.getByRole('checkbox', { name: /I agree to download about 519 MB/ }));
+  await user.click(start);
+  await screen.findByText(/Local model ready: Qwen2.5 0.5B Instruct \(small fallback\) on CPU \(WASM\)/);
+}
+
+describe('AI Experts console with a MOCKED local engine', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    engineState.failLoad = false;
+    engineState.failGenerate = false;
+    engineState.calls = [];
+  });
+
+  it('lists all 18 repository agents and shows device compatibility and model sizes before any download', async () => {
     renderApp('/ai-experts');
-    expect(screen.getByRole('link', { name: /AI Experts/ })).toHaveAttribute('href', '/ai-experts');
     const list = screen.getByRole('complementary', { name: 'Expert agents' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(18);
-    expect(within(list).getByRole('button', { name: /Sofia/ })).toBeInTheDocument();
+    expect(await screen.findByText('No WebGPU')).toBeInTheDocument();
+    expect(screen.getByText(/needs WebGPU, which this browser or device does not provide/)).toBeInTheDocument();
+    expect(screen.getAllByText(/2.34 GB/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /Send|Ask the team/ })).toBeDisabled();
   });
 
-  it('defaults to the orchestrator in Ask the Whole Team mode and states that no AI runs locally', async () => {
-    renderApp('/ai-experts');
-    expect(screen.getByRole('heading', { level: 2, name: /Ask the Whole Team/ })).toBeInTheDocument();
-    expect(screen.getAllByText(/Local AI engine: not installed in this version/)[0]).toBeInTheDocument();
-    await waitFor(() => expect(screen.getAllByText(/WebGPU is not available/)[0]).toBeInTheDocument());
-  });
-
-  it('shows the selected agent profile with model, personality, skills and knowledge folder', async () => {
+  it('requires consent, shows the ready state and generates a grounded answer with sources that persists', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderApp('/ai-experts?agent=mro-specialist');
+    await startEngine(user);
+    await user.type(screen.getByLabelText(/Your question for Kenji/), 'When is a component beyond economical repair?');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(/persona=Kenji; question=When is a component beyond economical repair\?/)).toBeInTheDocument();
+    const system = engineState.calls[0]?.[0]?.content ?? '';
+    expect(system).toContain('mro-repair-lifecycle');
+    expect(system).toContain('AeroTrack synthetic business data');
+    await user.click(screen.getByText(/Sources used/));
+    expect(screen.getByText('Agent definition: .claude/agents/mro-specialist.md')).toBeInTheDocument();
+    unmount();
     renderApp('/ai-experts?agent=mro-specialist');
-    expect(screen.getByRole('heading', { level: 2, name: /Kenji · MRO/ })).toBeInTheDocument();
-    expect(screen.getByText(/Sonnet — high-volume specialist work/)).toBeInTheDocument();
-    expect(screen.getByText(/patient, detail-loving repair planner/)).toBeInTheDocument();
-    await userEvent.click(screen.getByText(/^Skills \(/));
-    expect(screen.getByRole('link', { name: /^mro-repair-lifecycle/ })).toHaveAttribute('href', expect.stringContaining('.claude/skills/mro-repair-lifecycle/SKILL.md'));
-    expect(screen.getByRole('link', { name: /knowledge\/mro-specialist\// })).toBeInTheDocument();
+    expect(await screen.findByText(/persona=Kenji; question=When is a component/)).toBeInTheDocument(); // history persisted
   });
 
-  it('fills a suggested question and copies a real Claude Code command', async () => {
-    const writeText = stubClipboard();
-    renderApp('/ai-experts?agent=procurement-specialist');
-    const copyBtn = screen.getByRole('button', { name: /Copy Claude Code command/ });
-    expect(copyBtn).toBeDisabled();
-    await userEvent.click(screen.getByRole('button', { name: /compare three quotes/ }));
-    expect(copyBtn).toBeEnabled();
-    await userEvent.click(copyBtn);
-    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^claude --agent procurement-specialist 'How should an AOG buyer/));
-    expect(screen.getByText(/claude --agent procurement-specialist/, { selector: 'code' })).toBeInTheDocument();
-  });
-
-  it('switches to the agent picked in the sidebar', async () => {
+  it('Ask the Whole Team runs specialist personas then a consolidated answer and says they share one model', async () => {
+    const user = userEvent.setup();
     renderApp('/ai-experts');
-    await userEvent.click(screen.getByRole('button', { name: /Zara/ }));
-    expect(screen.getByRole('heading', { level: 2, name: /Ask Zara/ })).toBeInTheDocument();
+    expect(screen.getByText(/All personas share one local language model/)).toBeInTheDocument();
+    await startEngine(user);
+    await user.type(screen.getByLabelText(/Your question for the team/), 'How do customs holds affect repair turnaround?');
+    await user.click(screen.getByRole('button', { name: 'Ask the team' }));
+    expect(await screen.findByText(/Maya · consolidated answer/)).toBeInTheDocument();
+    expect(screen.getByText(/Amara · Logistics/)).toBeInTheDocument();
+    expect(engineState.calls.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('Create New Agent rejects duplicates and builds a meta-agent request', async () => {
-    const writeText = stubClipboard();
+  it('Agent Generator drafts with the model, lets the user edit and approve, saves locally and allows chatting', async () => {
+    const user = userEvent.setup();
+    const { unmount } = renderApp('/ai-experts?agent=meta-agent');
+    await startEngine(user);
+    await user.type(screen.getByLabelText('Describe the expert'), 'An expert on aircraft lease returns and redelivery records');
+    await user.click(screen.getByRole('button', { name: /Generate draft/ }));
+    const role = await screen.findByLabelText('Role');
+    await user.clear(role);
+    await user.type(role, 'Lease Return Advisor');
+    await user.click(screen.getByRole('button', { name: /Approve and save/ }));
+    expect(await screen.findByRole('heading', { level: 2, name: /Lena · Lease Return Advisor/ })).toBeInTheDocument();
+    await user.type(screen.getByLabelText(/Your question for Lena/), 'What records matter?');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText(/persona=Lena; question=What records matter\?/)).toBeInTheDocument();
+    unmount();
     renderApp('/ai-experts');
-    await userEvent.click(screen.getByRole('button', { name: /Create New Agent/ }));
-    await userEvent.type(screen.getByLabelText('Agent id'), 'qa-tester');
-    expect(screen.getByText(/already exists/)).toBeInTheDocument();
-    await userEvent.clear(screen.getByLabelText('Agent id'));
-    await userEvent.type(screen.getByLabelText('Agent id'), 'technical-writer');
-    await userEvent.type(screen.getByLabelText('Persona first name'), 'Tess');
-    await userEvent.type(screen.getByLabelText('Role'), 'Technical Writer');
-    await userEvent.type(screen.getByLabelText('Purpose and responsibilities'), 'Writes user help pages for each module.');
-    await userEvent.click(screen.getByRole('button', { name: /Copy create-agent command/ }));
-    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^claude --agent meta-agent 'Create a new AeroTrack project subagent "technical-writer"/));
+    expect(within(screen.getByRole('complementary', { name: 'Expert agents' })).getByRole('button', { name: /Lena/ })).toBeInTheDocument();
+  });
+
+  it('rejects unusable generator output and shows it instead of inventing an agent', async () => {
+    engineState.generatorReply = 'I cannot do that.';
+    const user = userEvent.setup();
+    renderApp('/ai-experts?agent=meta-agent');
+    await startEngine(user);
+    await user.type(screen.getByLabelText('Describe the expert'), 'An expert on aircraft lease returns');
+    await user.click(screen.getByRole('button', { name: /Generate draft/ }));
+    expect(await screen.findByText(/could not be read as an agent definition/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Approve and save/ })).not.toBeInTheDocument();
+  });
+
+  it('shows load and generation errors', async () => {
+    const user = userEvent.setup();
+    engineState.failLoad = true;
+    renderApp('/ai-experts?agent=qa-tester');
+    await user.click(await screen.findByLabelText(/Qwen2.5 0.5B/));
+    await user.click(screen.getByRole('checkbox', { name: /I agree/ }));
+    await user.click(screen.getByRole('button', { name: /Download and start/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/HTTP 403/);
+    engineState.failLoad = false;
+    engineState.failGenerate = true;
+    await user.click(screen.getByRole('button', { name: /Download and start/ }));
+    await screen.findByText(/Local model ready/);
+    await user.type(screen.getByLabelText(/Your question for Rafael/), 'Test plan?');
+    await act(async () => { await user.click(screen.getByRole('button', { name: 'Send' })); });
+    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/Out of memory/));
   });
 });

@@ -70,3 +70,40 @@
   .agent-items { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
   .agent-items li { flex: none; width: 220px; }
 }
+
+/* Local AI engine panel */
+.local-ai-panel .device-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
+.local-ai-ready { display: flex; flex-direction: column; gap: 8px; }
+.model-choice { border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin: 0 0 12px; display: grid; gap: 8px; }
+.model-option { display: flex; gap: 10px; align-items: flex-start; padding: 8px; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.model-option.is-selected { border-color: var(--primary); background: var(--surface-2); }
+.model-option input { margin-top: 4px; }
+.model-desc { display: block; font-size: 0.85rem; color: var(--text-muted); margin: 2px 0; }
+.load-progress { display: grid; gap: 8px; }
+.load-progress progress { width: 100%; height: 12px; accent-color: var(--primary); }
+.consent { display: grid; gap: 8px; justify-items: start; }
+.consent .check { align-items: flex-start; }
+.local-ai-note { padding: 10px 12px; border-radius: 8px; background: var(--info-bg); border: 1px solid var(--border); margin: 8px 0; }
+
+/* Chat */
+.chat-thread { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 12px; max-height: 480px; overflow-y: auto; }
+.chat-msg { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); }
+.chat-user { background: var(--surface-2); margin-left: 15%; }
+.chat-assistant { background: var(--surface); margin-right: 5%; }
+.chat-meta { font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-bottom: 4px; }
+.chat-text { white-space: pre-wrap; word-break: break-word; }
+.chat-sources { margin-top: 6px; font-size: 0.85rem; }
+.chat-sources summary { cursor: pointer; color: var(--text-muted); }
+.chat-sources ul { margin: 4px 0 0; padding-left: 18px; }
+.chat-empty { margin: 8px 0 12px; }
+.gen-stream {
+  margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: var(--surface-2); border: 1px solid var(--border);
+  font-family: var(--font-mono); font-size: 0.8rem; white-space: pre-wrap; word-break: break-word; max-height: 240px; overflow: auto;
+}
+.gen-review { border-top: 1px solid var(--border); margin-top: 12px; padding-top: 12px; }
+.gen-review h3 { margin: 0 0 8px; font-size: 1rem; }
+.agent-delete { margin-left: auto; }
+@media (max-width: 599px) {
+  .chat-user { margin-left: 0; }
+  .chat-assistant { margin-right: 0; }
+}
