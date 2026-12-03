@@ -58,6 +58,16 @@ const RESEARCH_DOCS = [
   '13 Consolidated sources',
 ];
 
+// Evaluated for the planned in-browser AI engine of the AI Experts console (docs/local-ai-architecture.md). Not yet used.
+const LOCAL_AI: Resource[] = [
+  { title: 'Gemma 4 model overview', description: 'Gemma 4 sizes, context windows and memory requirements.', href: 'https://gemma.ai/models/gemma-4/' },
+  { title: 'LiteRT-LM Web API', description: 'Google AI Edge runtime for Gemma models in the browser with WebGPU.', href: 'https://developers.google.com/edge/litert-lm/js' },
+  { title: 'Gemma 4 E2B web model (LiteRT-LM)', description: 'Model files, web benchmark and size for in-browser use.', href: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm' },
+  { title: 'Transformers.js WebGPU guide', description: 'Running ONNX models in the browser on WebGPU.', href: 'https://huggingface.co/docs/transformers.js/en/guides/webgpu' },
+  { title: 'WebLLM', description: 'In-browser LLM engine with an OpenAI-compatible API.', href: 'https://github.com/mlc-ai/web-llm' },
+  { title: 'WebGPU browser support', description: 'Current WebGPU support by browser and platform.', href: 'https://caniuse.com/webgpu' },
+];
+
 const ASSIGNMENT: Resource[] = [
   { title: 'Assignment guide', description: 'The brief and guidance for this educational project.', href: 'https://claude.ai/artifact/NTCut33EUofio3qY7ZNCXQ' },
 ];
@@ -103,6 +113,7 @@ export default function ResourcesPage() {
           </ul>
         </li>
       </Section>
+      <Section id="res-local-ai" title="Local AI research (planned, not yet used)" items={LOCAL_AI} />
       <Section id="res-assignment" title="Assignment guide" items={ASSIGNMENT} />
     </>
   );

@@ -1,0 +1,72 @@
+/* Agent Console (AI Experts). Uses only design tokens from tokens.css. */
+.agent-console {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+.agent-list { display: flex; flex-direction: column; gap: 12px; position: sticky; top: 0; max-height: calc(100vh - 160px); overflow: auto; }
+.agent-quick { display: grid; gap: 8px; }
+.agent-quick .btn { justify-content: flex-start; }
+.agent-items { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.agent-item {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 8px; border: 1px solid transparent; border-radius: 8px;
+  background: transparent; color: var(--text); text-align: left; cursor: pointer; font: inherit;
+}
+.agent-item:hover { background: var(--surface-2); }
+.agent-item.is-active { background: var(--surface-2); border-color: var(--primary); }
+.agent-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.agent-item-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.agent-item-name { font-weight: 600; }
+.agent-item-role { font-size: 0.8rem; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-avatar {
+  display: inline-grid; place-items: center; flex: none;
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--sidebar-bg); color: var(--sidebar-text); font-weight: 700;
+}
+.agent-avatar-lg { width: 48px; height: 48px; font-size: 1.25rem; }
+.model-pill {
+  flex: none; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 2px 6px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--text-muted);
+}
+.model-opus { color: var(--info); border-color: var(--info); }
+.model-sonnet { color: var(--success); border-color: var(--success); }
+
+.agent-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.agent-profile-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.agent-profile h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.agent-id { font-family: var(--font-mono); font-size: 0.8rem; color: var(--text-muted); }
+.agent-facts { margin: 8px 0; }
+.agent-details { margin-top: 8px; border-top: 1px solid var(--border); padding-top: 8px; }
+.agent-details summary { cursor: pointer; font-weight: 600; }
+.agent-details summary:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.agent-details ul { margin: 8px 0; padding-left: 20px; }
+.skill-list li { margin: 4px 0; }
+
+.chat-title { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 8px; font-size: 1.1rem; }
+.local-ai-status {
+  display: flex; gap: 10px; align-items: flex-start;
+  padding: 10px 12px; margin: 8px 0 12px; border-radius: 8px;
+  background: var(--info-bg); color: var(--text); border: 1px solid var(--border);
+}
+.local-ai-status svg { flex: none; margin-top: 3px; color: var(--info); }
+.suggested-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0 12px; }
+.suggested-btn { text-align: left; white-space: normal; height: auto; justify-content: flex-start; width: 100%; }
+.chat-form { display: flex; flex-direction: column; gap: 10px; }
+.chat-input { min-height: 96px; resize: vertical; font: inherit; }
+.command-preview pre {
+  margin: 6px 0 0; padding: 10px 12px; border-radius: 8px; overflow-x: auto;
+  background: var(--surface-2); border: 1px solid var(--border); font-family: var(--font-mono); font-size: 0.85rem;
+  white-space: pre-wrap; word-break: break-word;
+}
+.field-wide { grid-column: 1 / -1; }
+.skill-picker { grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin: 0; }
+.skill-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 12px; }
+
+@media (max-width: 899px) {
+  .agent-console { grid-template-columns: 1fr; }
+  .agent-list { position: static; max-height: none; }
+  .agent-items { flex-direction: row; overflow-x: auto; padding-bottom: 4px; }
+  .agent-items li { flex: none; width: 220px; }
+}

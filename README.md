@@ -6,7 +6,13 @@ repair (MRO) and international logistics for a small materials team.
 > **Educational prototype — synthetic data only — not a certified aviation maintenance or airworthiness system. Not for operational use.**
 
 ## Features
-Dashboard, Procurement, Spare Parts, Repairs, Logistics, Suppliers, Alerts, Resources, Settings.
+Dashboard, Procurement, Spare Parts, Repairs, Logistics, Suppliers, Alerts, AI Experts, Resources, Settings.
+
+**AI Experts (Agent Console):** browse the 18 project agents from `.claude/agents/` (persona, model, skills, knowledge
+folder, research), pick suggested business questions, and copy a ready-to-run Claude Code command
+(`claude --agent <id> '...'`) or a prompt with context. "Ask the Whole Team" routes to the orchestrator and "Create New
+Agent" prepares a request for the meta agent. No AI model runs in the browser yet and no answers are simulated; the
+recommended key-free local AI design (Gemma 4 E2B on WebGPU) is in [docs/local-ai-architecture.md](docs/local-ai-architecture.md).
 
 ## Tech stack
 React 19, TypeScript, Vite, React Router, Recharts, lucide-react; Vitest + Testing Library; ESLint. Static hosting on Netlify.

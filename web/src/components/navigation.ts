@@ -1,4 +1,4 @@
-import { Bell, Building2, BookOpen, LayoutDashboard, Package, Settings, ShoppingCart, Truck, Wrench, type LucideIcon } from 'lucide-react';
+import { Bell, Bot, Building2, BookOpen, LayoutDashboard, Package, Settings, ShoppingCart, Truck, Wrench, type LucideIcon } from 'lucide-react';
 
 export interface NavItem {
   to: string;
@@ -14,6 +14,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/logistics', label: 'Logistics', icon: Truck },
   { to: '/suppliers', label: 'Suppliers', icon: Building2 },
   { to: '/alerts', label: 'Alerts', icon: Bell },
+  { to: '/ai-experts', label: 'AI Experts', icon: Bot },
   { to: '/resources', label: 'Resources', icon: BookOpen },
   { to: '/settings', label: 'Settings', icon: Settings },
 ];

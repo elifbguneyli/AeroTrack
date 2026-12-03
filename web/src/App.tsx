@@ -4,6 +4,7 @@ import { AppShell } from './components/AppShell';
 import { ToastProvider } from './components/ToastProvider';
 import { useAlerts } from './hooks';
 import { ThemeProvider } from './theme/ThemeProvider';
+import AgentConsolePage from './pages/AgentConsolePage';
 import AlertsPage from './pages/AlertsPage';
 import DashboardPage from './pages/DashboardPage';
 import LogisticsPage from './pages/LogisticsPage';
@@ -32,6 +33,7 @@ export default function App() {
             <Route path="logistics/*" element={<LogisticsPage />} />
             <Route path="suppliers/*" element={<SuppliersPage />} />
             <Route path="alerts" element={<AlertsPage />} />
+            <Route path="ai-experts" element={<AgentConsolePage />} />
             <Route path="resources" element={<ResourcesPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="*" element={<NotFoundPage />} />

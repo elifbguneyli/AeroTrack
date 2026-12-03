@@ -99,3 +99,13 @@ Recorded in [ADR-0004](decisions/ADR-0004-v1-wave1-conflict-resolutions.md) (D1â
 spend, alerts, supplier score, TAT, storage keys, overdue deliveries, calendar days) and
 [ADR-0005](decisions/ADR-0005-v1-deferred-review-items.md) (deferred review items). Harald's compliance wording
 (FD-1..FD-8) overrode the earlier logistics wording under his veto.
+
+## Post-v1 increment: AI Experts Agent Console (2026-12-03)
+
+| Task | Performed by | Deliverables | Result |
+|---|---|---|---|
+| Research in-browser small language models (Gemma 4, LiteRT-LM Web, Transformers.js, WebLLM, WebGPU support, Netlify fit) | Main Claude Code session; no subagents spawned, to keep token use low as the user requested | `docs/local-ai-architecture.md` | Done |
+| Agent Console UI at `/ai-experts` ("AI Experts" nav item), built from the real `.claude/agents`, `.claude/skills` and `knowledge/` files | Main session | `web/src/agents/*`, `web/src/lib/agentParser.ts`, `agentPrompts.ts`, `webgpu.ts`, `web/src/pages/AgentConsolePage.tsx`, `web/src/styles/agents.css`, tests | Done: `npm run check` 223/223 tests; e2e smoke 76/76; console page checked in Chromium at desktop and mobile |
+
+No AI inference engine and no simulated responses were added (user requirement). Questions are handed to the real
+agents through copied Claude Code commands.

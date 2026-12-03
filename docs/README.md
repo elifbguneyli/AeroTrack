@@ -56,6 +56,7 @@ Every file uses the same tags so agents can tell facts from design choices:
 | [skills-matrix.md](skills-matrix.md) | The 25 shared skills and which agent preloads which |
 | [how-to-talk-to-your-experts.md](how-to-talk-to-your-experts.md) | Usage guide with example prompts |
 | [agent-changelog.md](agent-changelog.md) | History of agent and skill changes |
+| [local-ai-architecture.md](local-ai-architecture.md) | In-browser AI research (Gemma 4, LiteRT-LM, Transformers.js, WebLLM, WebGPU) and recommended architecture for the AI Experts console |
 
 ## Key takeaways for the agent team
 
