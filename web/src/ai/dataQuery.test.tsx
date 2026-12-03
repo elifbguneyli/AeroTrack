@@ -122,7 +122,8 @@ describe('query selection', () => {
     expect(msgs[0]?.content).toContain(REASON_NOT_RECORDED);
     expect(msgs[0]?.content).toContain('Recommendations (AI-generated, not documented)');
     expect(msgs.at(-1)?.content).toContain(res[0]?.summary ?? '');
-    expect(resultsForModel(res, 2)).toMatch(/more rows shown in the table/);
+    expect(resultsForModel(res, 2)).toMatch(/more rows are in the table shown to the user/);
+    expect(resultsForModel(res, 2)).not.toContain('Suggested action'); // compact view: key columns only
   });
 });
 

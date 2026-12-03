@@ -28,13 +28,18 @@ export function buildQuerySelectionPrompt(question: string): ChatMessage[] {
   ];
 }
 
-/** Compact, row-capped rendering of results for the model's context (the UI shows the full tables). */
-export function resultsForModel(results: QueryResult[], maxRows = 12): string {
+/** Key columns the model needs; small models degrade badly on long, wide tables (the UI shows everything). */
+const KEY_COLUMNS = ['Record', 'Supplier', 'Supplier / vendor', 'Vendor', 'Status', 'Due date', 'Expected completion', 'Days overdue', 'Days late',
+  'Value', 'Outstanding value', 'Open committed POs', 'Overdue POs', 'Delayed ROs', 'Overdue shipments', 'Total', 'Documented reason'];
+
+/** Compact, row- and column-capped rendering of results for the model's context (the UI shows the full tables). */
+export function resultsForModel(results: QueryResult[], maxRows = 8): string {
   return results
     .map((r, i) => {
-      const header = `[D${i + 1}] ${r.title}: ${r.summary}`;
-      const rows = r.rows.slice(0, maxRows).map((row) => r.columns.map((c, j) => `${c}=${row[j] ?? ''}`).join('; '));
-      const more = r.totalRows > maxRows ? `(+${r.totalRows - maxRows} more rows shown in the table)` : '';
+      const cols = r.columns.map((c, j) => [c, j] as const).filter(([c]) => KEY_COLUMNS.includes(c)).slice(0, 7);
+      const header = `[D${i + 1}] ${r.title}. ${r.summary}`;
+      const rows = r.rows.slice(0, maxRows).map((row) => `- ${cols.map(([c, j]) => `${c}: ${(row[j] ?? '').slice(0, 80)}`).join('; ')}`);
+      const more = r.totalRows > maxRows ? `(${r.totalRows - maxRows} more rows are in the table shown to the user)` : '';
       return [header, ...rows, more].filter(Boolean).join('\n');
     })
     .join('\n\n');
@@ -52,7 +57,7 @@ export function buildDataExplanationMessages(agent: AgentProfile, question: stri
         'Do not recompute totals; use the numbers given. Do not write task briefs, reports to other agents or handoff formats. ' +
         'Educational prototype with synthetic data; never make airworthiness or customs determinations.',
     },
-    ...history.slice(-4).map((m) => ({ role: m.role, content: m.content.slice(0, 500) })),
+    ...history.slice(-2).map((m) => ({ role: m.role, content: m.content.slice(0, 300) })),
     { role: 'user', content: `Question: ${question.trim()}\n\nComputed data:\n${resultsForModel(results)}\n\nAnswer the question using only this data. Start with "**Findings**" and list the relevant record numbers with their status and documented reason, then "**Recommendations (AI-generated, not documented)**".` },
   ];
 }
