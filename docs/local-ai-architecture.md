@@ -93,6 +93,44 @@ flowchart LR
   - **Hardening option:** self-host the two variants Gemma needs on WebGPU browsers (`litertlm_wasm_internal.*` and
     `litertlm_wasm_compat_asyncify.*`, about 60 MB).
 
+### Data-query layer (read-only access to application records)
+Agents can answer operational questions about individual records, not just headline KPIs. The design keeps numbers
+exact and reasons honest:
+
+1. **Selection (local model).** The model receives a fixed menu of query ids (`buildQuerySelectionPrompt`, with a
+   few-shot example) and replies with a JSON list. The list is validated against the catalogue: unknown ids or
+   filters are dropped, and at most 3 queries are allowed. A deterministic keyword router (`routeByKeywords`) adds
+   the obvious queries the model missed. The answer states which queries the model selected and which the router
+   added.
+2. **Execution (deterministic code).** `web/src/ai/dataQuery.ts` runs on the **current** browser store, so records
+   the user created or edited are included. It reuses the domain rules: `isPoOverdue`, `isRoDelayed`, `poTotal` and
+   the KPI library.
+
+   | Query | Content |
+   |---|---|
+   | `open_orders` | Open POs and ROs with status details, documented reason and rule-based suggested action |
+   | `overdue_by_supplier` | Overdue POs, delayed ROs and overdue shipments counted per supplier |
+   | `delayed_repairs` | ROs past their expected completion date |
+   | `outstanding_spend` | Committed, not-yet-received PO value per supplier; drafts reported separately |
+   | `purchase_orders`, `repair_orders`, `spare_parts`, `shipments` | Filtered record lists |
+   | `suppliers` | Supplier records with performance and open/overdue counts |
+   | `alerts` | Current alerts |
+   | `record_lookup` | Details of PO-/RO-/SH- numbers mentioned in the question |
+3. **Documented vs generated.**
+   - "Documented reason" uses only recorded free text: notes, customs-hold reasons, exception notes, and
+     cancel/close reasons. When nothing is recorded the cell reads **"Reason not recorded"**.
+   - "Status details (from record)" are facts derived from record dates and statuses.
+   - "Suggested action (rule-based)" is a fixed rule, labelled as not documented.
+   - The model's text appears under **"AI explanation (generated locally; recommendations are not documented
+     facts)"**, and its prompt requires a "Recommendations (AI-generated, not documented)" section.
+4. **Explanation (local model).** The model receives the row-capped computed results and is told to quote record
+   numbers and the given totals, not recompute them, and never to invent reasons. The UI shows the full tables (up
+   to 50 rows each), so the tables, not the model text, are authoritative.
+5. **Rendering and hygiene.** Answers are rendered by a small safe Markdown renderer (`components/Markdown.tsx`).
+   It builds React elements only, with no HTML from model output. Internal team-protocol skills
+   (`agent-handoff-protocol`, `task-orchestration`, …) are excluded from retrieval and from the prompt's skill list,
+   and `sanitizeAnswer()` removes any REPORT/TASK/handoff lines a model still emits.
+
 ## 4. Content Security Policy (`netlify.toml`)
 
 | Directive | Value | Why |
@@ -118,7 +156,7 @@ The real-inference browser test applies this exact CSP to every page and worker 
 2. The fallback model gives simpler, sometimes generic answers and may fail to produce valid agent JSON.
 3. CPU (WASM) inference is slow: tens of seconds per answer. "Ask the Whole Team" makes 3–4 sequential
    generations.
-4. Retrieval is keyword-based (BM25), not semantic embeddings.
+4. Retrieval is keyword-based (BM25), not semantic embeddings. Data questions are limited to the 11 queries in the catalogue; anything else is answered from documents or not at all.
 5. Agents created in the browser are not written to `.claude/agents/`. "Copy meta-agent command" hands one to
    Claude Code for that.
 6. Headers and CSP can only be confirmed on the deployed Netlify site (`curl -I`).

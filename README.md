@@ -17,6 +17,7 @@ conversations never leave your device.
   initialisation status and a device compatibility report.
 - **Grounded answers:** each agent answers from its persona, instructions, skills, knowledge folder, the research
   documents and your AeroTrack synthetic data, and lists the sources it used. History is kept in this browser.
+- **Questions about your records:** agents run exact read-only queries on your current data: open orders with documented reasons ("Reason not recorded" when none), overdue orders by supplier, delayed repairs, outstanding spend, and parts, suppliers, shipments and alerts. Answers show these as tables, kept separate from the labelled AI explanation.
 - **Ask the Whole Team:** relevant specialist personas answer, then the orchestrator consolidates. All personas share
   one local model.
 - **Create New Agent:** the model drafts a new expert; you review, edit and approve it, and it is saved in this
