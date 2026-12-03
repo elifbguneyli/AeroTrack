@@ -1,0 +1,100 @@
+{
+  "date": "2026-12-03T16:59:01.324Z",
+  "results": [
+    {
+      "name": "user edit persisted in application state",
+      "pass": true,
+      "detail": "PO-26-0016"
+    },
+    {
+      "name": "fallback model ready",
+      "pass": true,
+      "detail": "30s"
+    },
+    {
+      "name": "Q1 open orders: table matches independent count",
+      "pass": true,
+      "detail": "25 open orders (15 purchase orders, 10 repair orders); 6 overdue; 2 have a documented reason, 23 show \"Reason not recorded\". | Queries added by the keyword router: open_orders (all)."
+    },
+    {
+      "name": "Q1: rows show \"Reason not recorded\" where nothing is documented",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Q1: user-edited PO shows the recorded note as its reason",
+      "pass": true,
+      "detail": "PO-26-0016"
+    },
+    {
+      "name": "Q1: AI explanation present and labelled",
+      "pass": true,
+      "detail": "1047 chars in 150s"
+    },
+    {
+      "name": "Q1: no handoff boilerplate in answer",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Q1: Markdown rendered (no raw ** markers)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Q2 overdue by supplier: table present",
+      "pass": true,
+      "detail": "8 overdue transactions across 5 suppliers; most: Atlantic Rotables Exchange Inc. (fictional) with 2. | Queries the local model’s selection could not be read; added by the keyword router: overdue_by_supplier."
+    },
+    {
+      "name": "Q2: AI explanation present and labelled",
+      "pass": true,
+      "detail": "831 chars in 104s"
+    },
+    {
+      "name": "Q2: no handoff boilerplate in answer",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Q2: Markdown rendered (no raw ** markers)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Q4 outstanding expenditure equals independent sum",
+      "pass": true,
+      "detail": "202,473 USD | Queries the local model’s selection could not be read; added by the keyword router: outstanding_spend."
+    },
+    {
+      "name": "Q4 (info): AI text repeats the exact total",
+      "pass": true,
+      "detail": "quoted=false (model wording; the table is authoritative)"
+    },
+    {
+      "name": "Q4: AI explanation present and labelled",
+      "pass": true,
+      "detail": "843 chars in 117s"
+    },
+    {
+      "name": "Q4: no handoff boilerplate in answer",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "Q4: Markdown rendered (no raw ** markers)",
+      "pass": true,
+      "detail": ""
+    },
+    {
+      "name": "unexpected error",
+      "pass": false,
+      "detail": "page.waitForFunction: Timeout 1200000ms exceeded."
+    },
+    {
+      "name": "no Content-Security-Policy violations",
+      "pass": true,
+      "detail": ""
+    }
+  ]
+}
