@@ -1,6 +1,6 @@
 # ADR-0007: Preserve Assignment 1 and deploy Assignment 2 through pull requests
 
-Status: Accepted (D-1, D-5, D-11, Q-4 approved by the owner 2026-12-12) · Amendment A (separate Netlify site): **Proposed — owner decision pending** · Deciders: owner; Owen, Maya, Zara
+Status: Accepted (D-1, D-5, D-11, Q-4 approved by the owner 2026-12-12) · Amendment A (two Netlify sites): **Accepted (D-12, owner, 2026-12-12)** · Deciders: owner; Owen, Maya, Zara
 
 ## Context
 Assignment 1 is live at https://aerotrack-mro.netlify.app and has been updated from `main` (owner). From this
@@ -25,7 +25,16 @@ in the roadmap Phase 0 gate. Nothing in this ADR changes the production deployme
 The Assignment 1 production deployment is protected **before the first Assignment 2 merge into `main`**. Until then
 `main` is unchanged, so the live site cannot receive A2 code.
 
-## Amendment A — Evaluation: a separate Netlify site for Assignment 2 (proposed)
+## Amendment A — Two Netlify sites (accepted 2026-12-12, D-12)
+
+**Decision:** Option 2. `aerotrack-mro.netlify.app` stays on Assignment 1 with production branch
+`release/assignment-1` (published deploy locked, Deploy Previews off, no A2 variables). Assignment 2 gets a new
+project, preferably `aerotrack-v2` (→ `aerotrack-v2.netlify.app`, fallbacks `aerotrack-v2-mro`, `aerotrack-mro-v2`),
+production branch `main`. All A2 credentials exist only on the A2 project and in Supabase. The owner configures
+Netlify and GitHub manually: [docs/devops/netlify-two-site-setup.md](../devops/netlify-two-site-setup.md).
+The AI team changes neither site.
+
+### Evaluation (as presented to the owner)
 
 **Question (owner, Q-4):** would a second Netlify site give better isolation while keeping the original submission
 URL https://aerotrack-mro.netlify.app for Assignment 1?

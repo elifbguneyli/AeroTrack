@@ -1,6 +1,6 @@
 # Assignment 2 — Implementation Roadmap
 
-Status: **v1.1 — decisions approved by the owner; Phases 0–2 done (preparation only); Q-1…Q-5 approved; Phase 3 interviews pending (owner-led); no A2 application features implemented** · Updated: 2026-12-12
+Status: **v1.1 — decisions approved by the owner; Phases 0–2 done (preparation only); Q-1…Q-5 and D-12 approved; Phase 3 interviews pending (owner-led); no A2 application features implemented** · Updated: 2026-12-12
 Inputs: [assignment-2-gap-analysis.md](assignment-2-gap-analysis.md) · Baseline commit `2eecc76` (254/254 tests, team validation PASS)
 
 Principles: extend, do not rebuild; keep the local AI (Gemma 4 E2B + Qwen fallback) as the default AI; no paid AI
@@ -52,11 +52,16 @@ prototype guardrails and synthetic data rules apply throughout.
 - No A2 application features, no merge into `main`, no production deployment changes until the owner approves
   implementation.
 
-### Open decision
+### D-12 — Netlify topology (approved 2026-12-12)
 
-| ID | Decision | Recommendation |
-|---|---|---|
-| D-12 | Netlify topology for A2: (1) one site; (2) second site for A2 + A1 site pinned to `release/assignment-1`; (3) second site + A1 site locked only | **(2)** — see ADR-0007 Amendment A |
+**Two separate Netlify sites.** A1 stays at https://aerotrack-mro.netlify.app, built from `release/assignment-1`
+(locked, previews off, no A2 credentials). A2 gets a new project, preferably `aerotrack-v2`
+(https://aerotrack-v2.netlify.app; URL to be confirmed by the owner), built from `main` with Deploy Previews. All A2
+credentials are isolated on the A2 project and in Supabase. The owner configures Netlify and GitHub manually using
+[devops/netlify-two-site-setup.md](devops/netlify-two-site-setup.md); record in [ADR-0007 Amendment A](decisions/ADR-0007-assignment-1-preservation-and-deployment.md).
+
+**Owner actions (manual, before the first A2 merge):** tag release · rulesets on `main` and `release/assignment-1` ·
+A1 site lock + production branch `release/assignment-1` + previews off · create A2 site `aerotrack-v2`.
 
 ---|---|---|
 | Q-1 | Keep Agent Console and local AI under one agent (Arjun), or split out a separate local-AI engineer? | Keep one owner (shared files, fewer handoffs) |
@@ -242,7 +247,7 @@ config module, CSP approach) is merged. Phase 7 depends on Phase 4.
 - Tag `v2.0-assignment-2`; GitHub Release.
 - External-data terms gate: confirm AeroTrack is still non-commercial (Nager.Date terms); otherwise sponsor or
   replace the holiday source before release.
-- Netlify topology per D-12 (A1 URL still serving A1; A2 URL serving the release).
+- Netlify topology per D-12: aerotrack-mro.netlify.app still serving A1; the A2 project URL serving the release.
 - **Exit:** go/no-go recorded; you submit.
 
 ---
@@ -251,10 +256,12 @@ config module, CSP approach) is merged. Phase 7 depends on Phase 4.
 
 | Credential | Created in | Stored in | Used by |
 |---|---|---|---|
-| Supabase project URL, publishable key (public) | Supabase dashboard | Netlify env (build) and local `.env` (git-ignored) | Browser |
-| Supabase secret key | Supabase dashboard | Netlify env, Functions scope only | Functions |
+| Supabase project URL, publishable key (public) | Supabase dashboard | **A2 Netlify project only** (Builds scope) and local `.env` (git-ignored) | Browser |
+| Supabase secret key | Supabase dashboard | **A2 Netlify project only**, Functions scope, production context | Functions |
 | Google OAuth client ID + secret | Google Cloud console | Supabase Auth provider settings only | Supabase Auth |
-| GitHub fine-grained PAT (single repo; Contents + Pull requests read/write; expiry) | GitHub settings | Netlify env, Functions scope only | Commit function |
+| GitHub fine-grained PAT (single repo; Contents + Pull requests read/write; expiry) | GitHub settings | **A2 Netlify project only**, Functions scope, production context | Commit function |
+
+The A1 project (`aerotrack-mro`) never receives any of these values (D-12).
 
 ---
 

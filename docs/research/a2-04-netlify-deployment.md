@@ -55,3 +55,8 @@ in the Netlify UI (checklist §4) before any deployment change.**
 - [ ] Environment variables: currently none expected.
 - [ ] Netlify notifications → GitHub commit statuses enabled? (would explain the empty status list)
 Record the answers in `docs/assignment-2-evidence.md` (Phase 0 gate).
+
+
+## Update 2026-12-12 — D-12 approved
+Two Netlify sites: A1 on `aerotrack-mro` (production branch `release/assignment-1`, locked), A2 on a new project
+(preferably `aerotrack-v2`, production branch `main`). Owner runbook: [../devops/netlify-two-site-setup.md](../devops/netlify-two-site-setup.md).
