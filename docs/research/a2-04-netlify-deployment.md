@@ -60,3 +60,9 @@ Record the answers in `docs/assignment-2-evidence.md` (Phase 0 gate).
 ## Update 2026-12-12 — D-12 approved
 Two Netlify sites: A1 on `aerotrack-mro` (production branch `release/assignment-1`, locked), A2 on a new project
 (preferably `aerotrack-v2`, production branch `main`). Owner runbook: [../devops/netlify-two-site-setup.md](../devops/netlify-two-site-setup.md).
+
+## Update 2026-12-12 — configuration completed by the owner
+A1: https://aerotrack-mro.netlify.app/ — builds stopped and published deploy locked; production branch could not be
+changed in the new UI (still linked to `main`). A2: https://aerotrack-v2.netlify.app/ — production branch `main`,
+Deploy Previews on. GitHub: release `v1.0-assignment-1` → `2eecc76`; rulesets "Protect Assignment 1" and "Protect
+Main" (PR + `build` check) active — verified via `gh api`. Details: [ADR-0007](../decisions/ADR-0007-assignment-1-preservation-and-deployment.md).

@@ -11,10 +11,10 @@ prototype guardrails and synthetic data rules apply throughout.
 
 | Phase | Status | Evidence |
 |---|---|---|
-| 0 Preserve A1 | **Partly done** — branch `release/assignment-1` pushed at `2eecc76`; annotated tag `v1.0-assignment-1` created locally but the push was refused (HTTP 403) by this session's git proxy → **owner creates the tag** on GitHub (Releases → new tag on `2eecc76`). Netlify wiring could not be read from here → owner checklist | [ADR-0007](decisions/ADR-0007-assignment-1-preservation-and-deployment.md), [a2-04 §4](research/a2-04-netlify-deployment.md) |
+| 0 Preserve A1 | **Done 2026-12-12** (owner configuration; see D-12 below). Earlier note: branch `release/assignment-1` pushed at `2eecc76`; annotated tag `v1.0-assignment-1` created locally but the push was refused (HTTP 403) by this session's git proxy → **owner creates the tag** on GitHub (Releases → new tag on `2eecc76`). Netlify wiring could not be read from here → owner checklist | [ADR-0007](decisions/ADR-0007-assignment-1-preservation-and-deployment.md), [a2-04 §4](research/a2-04-netlify-deployment.md) |
 | 1 Official-docs research | **Done** | [research/README.md](research/README.md) (a2-01 … a2-08) |
 | 2 Team and knowledge | **Done** — 23 agents, 32 skills, 23 knowledge folders, 28/28 examples pass, validator PASS | [expert-roster.md](expert-roster.md) §2a, [knowledge-examples-results.md](assignment-2/knowledge-examples-results.md) |
-| 3 Interviews | **Questions ready; not conducted** — the owner runs them in a new Claude Code session and captures screenshots | [interviews/README.md](interviews/README.md) |
+| 3 Interviews | **In progress (owner-led), starting 2026-12-12** — the owner runs them in a new Claude Code session and captures screenshots | [interviews/README.md](interviews/README.md) |
 | 4–9 | Not started | — |
 
 ### Owner decisions recorded 2026-12-12
@@ -56,12 +56,22 @@ prototype guardrails and synthetic data rules apply throughout.
 
 **Two separate Netlify sites.** A1 stays at https://aerotrack-mro.netlify.app, built from `release/assignment-1`
 (locked, previews off, no A2 credentials). A2 gets a new project, preferably `aerotrack-v2`
-(https://aerotrack-v2.netlify.app; URL to be confirmed by the owner), built from `main` with Deploy Previews. All A2
+(https://aerotrack-v2.netlify.app/, confirmed by the owner), built from `main` with Deploy Previews. All A2
 credentials are isolated on the A2 project and in Supabase. The owner configures Netlify and GitHub manually using
 [devops/netlify-two-site-setup.md](devops/netlify-two-site-setup.md); record in [ADR-0007 Amendment A](decisions/ADR-0007-assignment-1-preservation-and-deployment.md).
 
-**Owner actions (manual, before the first A2 merge):** tag release · rulesets on `main` and `release/assignment-1` ·
-A1 site lock + production branch `release/assignment-1` + previews off · create A2 site `aerotrack-v2`.
+**Owner actions — completed 2026-12-12:**
+
+| Item | State (2026-12-12) | Verified by |
+|---|---|---|
+| Release / tag | GitHub release "AeroTrack V1 – Assignment 1", tag `v1.0-assignment-1` → `2eecc76` (target `release/assignment-1`), published 2026-12-12 | `gh api` (tag ref + release) `[VERIFIED]` |
+| Ruleset "Protect Assignment 1" | Active on `refs/heads/release/assignment-1`: restrict deletions, block force pushes, restrict updates | `gh api` rulesets `[VERIFIED]` |
+| Ruleset "Protect Main" | Active on the default branch: restrict deletions, block force pushes, pull request required, required status check `build` | `gh api` rulesets `[VERIFIED]` |
+| A1 site `aerotrack-mro` | https://aerotrack-mro.netlify.app/ — published deploy locked (auto publishing **disabled**), builds **disabled** (stopped). Production branch could **not** be changed to `release/assignment-1` in the current Netlify UI, so the site is still linked to `main` | Owner report `[REPORTED]` (Netlify not reachable from the sandbox) |
+| A2 site `aerotrack-v2` | https://aerotrack-v2.netlify.app/ — separate Netlify project, production branch `main`, Deploy Previews for pull requests **enabled** | Owner report `[REPORTED]` |
+
+Deviation: the A1 production branch could not be changed in the new Netlify UI; builds stopped + deploy locked are the
+compensating controls ([ADR-0007](decisions/ADR-0007-assignment-1-preservation-and-deployment.md) "Implementation status").
 
 ---|---|---|
 | Q-1 | Keep Agent Console and local AI under one agent (Arjun), or split out a separate local-AI engineer? | Keep one owner (shared files, fewer handoffs) |
@@ -116,7 +126,7 @@ config module, CSP approach) is merged. Phase 7 depends on Phase 4.
 ## 3. Phases in detail
 
 ### Phase 0 — Preserve Assignment 1
-> **Status 2026-12-12:** `release/assignment-1` pushed. Tag push refused by the session proxy → owner action. Owner
+> **Status 2026-12-12: done.** Release `v1.0-assignment-1` published by the owner; rulesets active; A1 builds stopped and deploy locked; A2 site live (see §0 D-12). Earlier: `release/assignment-1` pushed; tag push refused by the session proxy → owner action. Owner
 > checklist (Netlify site → Build & deploy: linked repo, production branch, base dir `web`; lock the current published
 > deploy; optional branch deploy of `release/assignment-1`; branch protection on `main`) is in
 > [a2-04 §4](research/a2-04-netlify-deployment.md). Nothing in production was changed. Separate-site evaluation (Q-4): ADR-0007 Amendment A, decision D-12.

@@ -1,6 +1,6 @@
 # ADR-0007: Preserve Assignment 1 and deploy Assignment 2 through pull requests
 
-Status: Accepted (D-1, D-5, D-11, Q-4 approved by the owner 2026-12-12) · Amendment A (two Netlify sites): **Accepted (D-12, owner, 2026-12-12)** · Deciders: owner; Owen, Maya, Zara
+Status: Accepted and **implemented** (D-1, D-5, D-11, Q-4 approved by the owner 2026-12-12; configuration completed by the owner 2026-12-12) · Amendment A (two Netlify sites): **Accepted (D-12, owner, 2026-12-12)** · Deciders: owner; Owen, Maya, Zara
 
 ## Context
 Assignment 1 is live at https://aerotrack-mro.netlify.app and has been updated from `main` (owner). From this
@@ -8,8 +8,8 @@ session the deployment wiring could not be inspected: GitHub shows no Netlify de
 `main` is unprotected, and the site is not reachable from the sandbox (research 04 §2).
 
 ## Decision
-1. Git: branch `release/assignment-1` at `2eecc76` (pushed 2026-12-12); annotated tag `v1.0-assignment-1` at the same
-   commit (created locally; the owner publishes it on GitHub because this session's git proxy refused tag pushes).
+1. Git: branch `release/assignment-1` at `2eecc76` (pushed 2026-12-12); tag `v1.0-assignment-1` at the same
+   commit (published by the owner as a GitHub release on 2026-12-12; this session's git proxy refused tag pushes).
 2. Netlify: before the first A2 merge into `main`, the owner locks the currently published deploy ("stop auto
    publishing") and records its permanent deploy URL; optionally enables a branch deploy for `release/assignment-1`.
 3. A2 changes reach `main` only through pull requests with required CI, explicit `super_admin` approval for
@@ -24,6 +24,28 @@ in the roadmap Phase 0 gate. Nothing in this ADR changes the production deployme
 ## Q-4 (approved 2026-12-12)
 The Assignment 1 production deployment is protected **before the first Assignment 2 merge into `main`**. Until then
 `main` is unchanged, so the live site cannot receive A2 code.
+
+## Implementation status (owner configuration completed 2026-12-12)
+
+| Item | State (2026-12-12) | Verified by |
+|---|---|---|
+| Release / tag | GitHub release "AeroTrack V1 – Assignment 1", tag `v1.0-assignment-1` → `2eecc76` (target `release/assignment-1`), published 2026-12-12 | `gh api` (tag ref + release) `[VERIFIED]` |
+| Ruleset "Protect Assignment 1" | Active on `refs/heads/release/assignment-1`: restrict deletions, block force pushes, restrict updates | `gh api` rulesets `[VERIFIED]` |
+| Ruleset "Protect Main" | Active on the default branch: restrict deletions, block force pushes, pull request required, required status check `build` | `gh api` rulesets `[VERIFIED]` |
+| A1 site `aerotrack-mro` | https://aerotrack-mro.netlify.app/ — published deploy locked (auto publishing **disabled**), builds **disabled** (stopped). Production branch could **not** be changed to `release/assignment-1` in the current Netlify UI, so the site is still linked to `main` | Owner report `[REPORTED]` (Netlify not reachable from the sandbox) |
+| A2 site `aerotrack-v2` | https://aerotrack-v2.netlify.app/ — separate Netlify project, production branch `main`, Deploy Previews for pull requests **enabled** | Owner report `[REPORTED]` |
+
+**Deviation from Amendment A step "production branch `release/assignment-1`":** not possible in the new Netlify UI.
+Compensating controls in place: builds stopped **and** the published deploy locked, so a merge into `main` neither
+builds nor publishes on the A1 site. The A1 URL therefore stays on the `2eecc76` deploy.
+
+**Residual risk and rules:**
+- If anyone re-enables builds **and** unlocks/publishes on `aerotrack-mro`, the site would build `main` (Assignment 2
+  code). Both switches stay off permanently; re-enabling either needs an owner decision recorded here.
+- The A1 project must never receive environment variables (no Supabase, Google or GitHub values).
+- Rollback for A1: publish the recorded locked deploy (no build needed).
+- Optional later: if Netlify offers the production-branch setting again (or via the Netlify CLI/API), set it to
+  `release/assignment-1` as defence in depth `[NEEDS VERIFICATION]`.
 
 ## Amendment A — Two Netlify sites (accepted 2026-12-12, D-12)
 

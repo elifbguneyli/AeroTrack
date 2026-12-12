@@ -13,9 +13,9 @@ spare-parts tracking, component/engine repair (MRO) and international logistics.
 - **Architectural deviation (ADR-0006):** the instructor's guide uses the Claude API; AeroTrack keeps local in-browser
   AI (Gemma 4 E2B primary, Qwen fallback) plus Claude Code proposal branches. Not instructor-approved; documented as
   a deviation. Do not add a paid AI API.
-- **Assignment 1 preservation (ADR-0007, D-12):** two Netlify sites. aerotrack-mro.netlify.app = Assignment 1, built
-  from `release/assignment-1`, never given A2 credentials. Assignment 2 = separate project (preferably `aerotrack-v2`)
-  built from `main`. The owner configures both manually (`docs/devops/netlify-two-site-setup.md`). Never merge to
+- **Assignment 1 preservation (ADR-0007, D-12):** two Netlify sites. aerotrack-mro.netlify.app = Assignment 1 (`2eecc76`, tag
+  `v1.0-assignment-1`): builds stopped and deploy locked, never given A2 credentials. Assignment 2 =
+  https://aerotrack-v2.netlify.app (separate project built from `main`, PR previews on). The owner configures both manually (`docs/devops/netlify-two-site-setup.md`). Never merge to
   `main` or change either site without the owner's explicit approval; A2 work goes through pull requests.
 - Application: **v1 built** in `web/` (React + TypeScript + Vite, localStorage persistence, Netlify-ready via
   root `netlify.toml`). See `README.md`, `docs/product-requirements.md`, `docs/software-architecture.md`,

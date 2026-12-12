@@ -1,12 +1,28 @@
 # Runbook — Two Netlify sites: Assignment 1 preserved, Assignment 2 isolated
 
-Status: **Approved (D-12, owner, 2026-12-12) — to be configured manually by the owner.** The AI team does not change
+Status: **Approved (D-12) and configured by the owner on 2026-12-12** — see "As configured" below for the one deviation.
+Originally: to be configured manually by the owner. The AI team does not change
 Netlify or GitHub settings. Decision record: [ADR-0007 Amendment A](../decisions/ADR-0007-assignment-1-preservation-and-deployment.md).
 Owner of this runbook: Owen (Netlify Engineer). Sources: [a2-04](../research/a2-04-netlify-deployment.md) (Netlify docs,
 retrieved 2026-12-12). Netlify now calls sites "projects" in its UI; menu names below follow the current docs and
 may differ slightly in your dashboard `[NEEDS VERIFICATION]` on screen.
 
-## Target state
+## As configured (2026-12-12)
+
+| Item | State (2026-12-12) | Verified by |
+|---|---|---|
+| Release / tag | GitHub release "AeroTrack V1 – Assignment 1", tag `v1.0-assignment-1` → `2eecc76` (target `release/assignment-1`), published 2026-12-12 | `gh api` (tag ref + release) `[VERIFIED]` |
+| Ruleset "Protect Assignment 1" | Active on `refs/heads/release/assignment-1`: restrict deletions, block force pushes, restrict updates | `gh api` rulesets `[VERIFIED]` |
+| Ruleset "Protect Main" | Active on the default branch: restrict deletions, block force pushes, pull request required, required status check `build` | `gh api` rulesets `[VERIFIED]` |
+| A1 site `aerotrack-mro` | https://aerotrack-mro.netlify.app/ — published deploy locked (auto publishing **disabled**), builds **disabled** (stopped). Production branch could **not** be changed to `release/assignment-1` in the current Netlify UI, so the site is still linked to `main` | Owner report `[REPORTED]` (Netlify not reachable from the sandbox) |
+| A2 site `aerotrack-v2` | https://aerotrack-v2.netlify.app/ — separate Netlify project, production branch `main`, Deploy Previews for pull requests **enabled** | Owner report `[REPORTED]` |
+
+**Difference from the target state below:** step 2.3 (A1 production branch → `release/assignment-1`) could not be done in
+the current Netlify UI. Instead, **builds are stopped** on the A1 project and its published deploy is **locked**.
+Effect: merges into `main` do not build or publish on aerotrack-mro.netlify.app. Keep both switches off; never add
+environment variables to the A1 project. Deploy Previews on the A1 project are irrelevant while builds are stopped.
+
+## Target state (as planned)
 
 | | Assignment 1 site | Assignment 2 site |
 |---|---|---|
