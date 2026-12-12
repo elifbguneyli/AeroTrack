@@ -1,6 +1,6 @@
 # Assignment 2 — Implementation Roadmap
 
-Status: **v1.1 — decisions approved by the owner; Phases 0–2 done (preparation only); Phase 3 interviews pending (owner-led); no A2 application features implemented** · Updated: 2026-12-12
+Status: **v1.1 — decisions approved by the owner; Phases 0–2 done (preparation only); Q-1…Q-5 approved; Phase 3 interviews pending (owner-led); no A2 application features implemented** · Updated: 2026-12-12
 Inputs: [assignment-2-gap-analysis.md](assignment-2-gap-analysis.md) · Baseline commit `2eecc76` (254/254 tests, team validation PASS)
 
 Principles: extend, do not rebuild; keep the local AI (Gemma 4 E2B + Qwen fallback) as the default AI; no paid AI
@@ -33,10 +33,32 @@ prototype guardrails and synthetic data rules apply throughout.
 | D-10 | **Approved:** ordinary users cannot chat with privileged agents, propose or approve code changes, or change their own roles. |
 | D-11 | **Answered:** live A1 site is https://aerotrack-mro.netlify.app and has received updates from `main`. The guide uses the Claude API; AeroTrack keeps local AI as a **documented architectural deviation** ([ADR-0006](decisions/ADR-0006-local-ai-instead-of-claude-api.md)), not as an instructor-approved change. |
 
-### Open questions for the owner (raised by Phase 2)
+### Phase 2 questions — answered by the owner 2026-12-12
 
-| ID | Question | Recommendation |
+| ID | Question | Owner decision |
 |---|---|---|
+| Q-1 | Agent Console and local AI under one agent? | **Approved:** Arjun owns both the Agent Console and the local AI architecture (Gemma 4 E2B primary, Qwen fallback). |
+| Q-2 | Leila → Wren rename? | **Approved:** Wren (id `ux-ui-designer` unchanged; A1 records keep "Leila"). |
+| Q-3 | Knowledge examples in CI? | **Approved and done:** `node scripts/run-knowledge-examples.mjs --no-write` runs in `.github/workflows/ci.yml` and in `npm run check`. |
+| Q-4 | When to protect the A1 deploy? | **Approved:** before the first A2 merge into `main`. Owner also asked to evaluate a **separate Netlify site for A2** → evaluated in [ADR-0007 Amendment A](decisions/ADR-0007-assignment-1-preservation-and-deployment.md); recommendation: second site for A2, A1 site pinned to `release/assignment-1`. **Owner decision pending (D-12).** |
+| Q-5 | ADR renumbering? | **Approved:** ADR-0006 = local AI deviation, ADR-0007 = A1 preservation and deployment. Planned Phase 3 ADRs: **ADR-0008** auth and roles (supersedes ADR-0002 for auth), **ADR-0009** server-side functions and secrets, **ADR-0010** PWA caching, **ADR-0011** external data (incl. Nager.Date terms), **ADR-0012** agent change pipeline. |
+
+### Additional owner requirements (2026-12-12)
+- **Nager.Date terms:** free only for private/non-profit use; commercial use needs sponsorship. AeroTrack is a
+  non-commercial educational prototype, so use is permitted. Documented in
+  [a2-01 §2](research/a2-01-external-data-apis.md) and the `external-api-integration` skill; it is a release-gate
+  item (Phase 9) and must be re-approved before any commercial or production use.
+- Preserve the Gemma 4 architecture; no paid AI APIs (ADR-0006).
+- No A2 application features, no merge into `main`, no production deployment changes until the owner approves
+  implementation.
+
+### Open decision
+
+| ID | Decision | Recommendation |
+|---|---|---|
+| D-12 | Netlify topology for A2: (1) one site; (2) second site for A2 + A1 site pinned to `release/assignment-1`; (3) second site + A1 site locked only | **(2)** — see ADR-0007 Amendment A |
+
+---|---|---|
 | Q-1 | Keep Agent Console and local AI under one agent (Arjun), or split out a separate local-AI engineer? | Keep one owner (shared files, fewer handoffs) |
 | Q-2 | Accept the Leila → Wren rename (id `ux-ui-designer` unchanged)? | Accept; A1 records keep "Leila" |
 | Q-3 | Add `node scripts/run-knowledge-examples.mjs` to CI? | Yes, in the Phase 4 CI PR (it is offline and takes < 1 s) |
@@ -92,7 +114,7 @@ config module, CSP approach) is merged. Phase 7 depends on Phase 4.
 > **Status 2026-12-12:** `release/assignment-1` pushed. Tag push refused by the session proxy → owner action. Owner
 > checklist (Netlify site → Build & deploy: linked repo, production branch, base dir `web`; lock the current published
 > deploy; optional branch deploy of `release/assignment-1`; branch protection on `main`) is in
-> [a2-04 §4](research/a2-04-netlify-deployment.md). Nothing in production was changed.
+> [a2-04 §4](research/a2-04-netlify-deployment.md). Nothing in production was changed. Separate-site evaluation (Q-4): ADR-0007 Amendment A, decision D-12.
 - Tag `v1.0-assignment-1` on `2eecc76`; create protected `release/assignment-1`; GitHub Release with links to the
   test report and security review.
 - Record the A1 Netlify URL; enable a branch deploy (or a second site) pinned to `release/assignment-1`.
@@ -132,7 +154,9 @@ config module, CSP approach) is merged. Phase 7 depends on Phase 4.
 > and captures screenshots; agents must not conduct them on the owner's behalf. Prepared questions for Viktor, Ines,
 > Zara, Mateo and Arjun are in [interviews/](interviews/README.md). Role names below are the original plan:
 > identity-access-engineer = Sienna, local-ai-engineer = Arjun, integration-engineer = Ines, Leila = Wren.
-> The ADRs listed below are renumbered ADR-0008 … ADR-0012 (Q-5).
+> The ADRs listed below are renumbered (Q-5 approved): ADR-0008 auth and roles, ADR-0009 functions and secrets,
+> ADR-0010 PWA caching, ADR-0011 external data, ADR-0012 agent change pipeline; versioning and release is already
+> ADR-0007.
 - Original plan: Maya runs structured interviews, each recorded verbatim with questions, answers and resulting decisions in
   `docs/interviews/YYYY-MM-DD-<agent>.md`:
   - Viktor: A2 architecture, function boundaries, config module, proposal pipeline.
@@ -210,12 +234,15 @@ config module, CSP approach) is merged. Phase 7 depends on Phase 4.
 ### Phase 9 — Verification, release and submission evidence
 - Rafael: A2 test plan and report (unit, function, RLS, e2e desktop/mobile, offline, external API fixtures,
   proposal pipeline), coverage ≥ the v1 baseline.
-- Zara: A2 security review and sign-off; Harald: compliance review; Leila: UX review.
+- Zara: A2 security review and sign-off; Harald: compliance review; Wren and Sable: UX and visual review.
 - Owen: production deploy, header/CSP check on the live URL, rollback test, Supabase keep-alive check.
 - Evidence pack `docs/assignment-2-evidence.md`: requirement → proof (file, test, screenshot, URL, commit),
   interview list, agent execution log, live URLs (A1 and A2), screenshots/video of login, Google sign-in, install,
   offline, external data, proposal → diff → approve → commit → redeploy.
 - Tag `v2.0-assignment-2`; GitHub Release.
+- External-data terms gate: confirm AeroTrack is still non-commercial (Nager.Date terms); otherwise sponsor or
+  replace the holiday source before release.
+- Netlify topology per D-12 (A1 URL still serving A1; A2 URL serving the release).
 - **Exit:** go/no-go recorded; you submit.
 
 ---

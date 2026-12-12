@@ -46,6 +46,18 @@ normalisation, docs/07 spend KPIs). Frankfurter enables:
 | Terms | "Can be used for private or non-profit projects. For commercial purposes we require active sponsorship"; must not be used to operate a holiday portal | `[VERIFIED]` https://nagerholidays.com/legal/termsofservice (last updated 2023-09-15) |
 | Legacy v3 | `date.nager.at/api/v3/PublicHolidays/{Year}/{CountryCode}` widely documented; status after the move | `[NEEDS VERIFICATION]` |
 
+**Usage restriction (owner-confirmed 2026-12-12).** Nager.Date / Nager.Holidays may be used free of charge only for
+private or non-profit projects; commercial use requires active sponsorship of the provider. AeroTrack qualifies today
+because it is a **non-commercial educational prototype** (assignment work, synthetic data, no customers, no revenue).
+Consequences:
+- The holiday feature must show its source ("Public holidays: Nager.Date") and stay advisory (a warning, never a
+  block on a PO or repair order).
+- If AeroTrack ever becomes a commercial or production application, the holiday source must be re-approved first:
+  sponsor Nager.Date, or replace it with a source whose terms permit commercial use. This is recorded as a
+  release-gate item in the roadmap and in the `external-api-integration` skill.
+- Frankfurter has no comparable restriction in its documentation; its data comes from central-bank reference rates
+  and must still be labelled as reference rates, not transaction rates.
+
 **Operational value for AeroTrack.** Supplier records already carry an ISO-2 `country` (`web/src/domain/types.ts:138`),
 so no model change is needed. Value:
 1. Warn when a PO promised date, a shipment ETA or an RO expected completion falls on a public holiday in the

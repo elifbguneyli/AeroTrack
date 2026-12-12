@@ -16,7 +16,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm run knowledge-examples",
+    "knowledge-examples": "node ../scripts/run-knowledge-examples.mjs --no-write"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",

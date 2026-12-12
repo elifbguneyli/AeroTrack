@@ -20,7 +20,7 @@ Retrieved/checked: 2026-12-12 unless stated · Evidence tags as in docs/README.m
 |---|---|---|---|
 | Frankfurter — free exchange rate API (v2 /rates) | https://frankfurter.dev/ | 2026-12-12 | `[VERIFIED]` |
 | Nager.Holidays API (v4 Holidays/{CC}/{Year}) | https://nagerholidays.com/api | 2026-12-12 | `[VERIFIED]` |
-| Nager.Holidays terms of service | https://nagerholidays.com/legal/termsofservice | 2026-12-12 | `[VERIFIED]` |
+| Nager.Holidays terms of service (free for private/non-profit only; commercial use needs sponsorship — AeroTrack is a non-commercial educational prototype) | https://nagerholidays.com/legal/termsofservice | 2026-12-12 | `[VERIFIED]` |
 | GitHub REST — repository contents | https://docs.github.com/rest/repos/contents | 2026-12-12 | `[VERIFIED]` |
 | GitHub — permissions for fine-grained tokens | https://docs.github.com/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens | 2026-12-12 | `[VERIFIED]` |
 | GitHub REST — pull requests (create, merge) | https://docs.github.com/en/rest/pulls/pulls | 2026-12-12 | `[VERIFIED]` |

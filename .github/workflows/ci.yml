@@ -27,6 +27,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - name: Knowledge-folder executable examples (Q-3)
+        run: npm run knowledge-examples
       - name: Dependency audit (production deps, SEC-15)
         run: npm audit --omit=dev --audit-level=high
       - name: No inline scripts in built index.html (SEC-13)
