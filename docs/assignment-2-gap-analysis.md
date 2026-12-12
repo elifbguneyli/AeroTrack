@@ -298,7 +298,7 @@ examples), an entry in the orchestrator allowlist, the roster and the skills mat
 ### 5.1 What the evidence says
 | Fact | Source |
 |---|---|
-| Gemma 4 E2B needs a WebGPU adapter and a 2.34 GB download; **it was never executed** in the test sandbox | `docs/local-ai-architecture.md` §2, §6.1 |
+| Gemma 4 E2B needs a WebGPU adapter and a 2.34 GB download; it could not run in the WebGPU-less test sandbox. **Correction 2026-12-12:** the owner reports it has run successfully in their Chrome (agent chat; generated agent "Alex") `[REPORTED]` | `docs/local-ai-architecture.md` §2, §6.1 |
 | The fallback Qwen2.5-0.5B often fails at structured output: agent JSON failed 3/3 before a few-shot fix; model-based query selection "rarely produced valid JSON"; data explanations "can contain invented figures" | `docs/local-ai-architecture.md` §6.2, §6.7, §6.9; `docs/test-report.md` |
 | CPU inference takes tens of seconds per answer | `docs/local-ai-architecture.md` §6.3 |
 | Most phones cannot run Gemma 4 E2B in practice (download size, WebGPU availability) | `[ASSUMPTION]`, `docs/local-ai-architecture.md` §2 support table |
@@ -389,7 +389,7 @@ Recommended (needs approval, D-1 in the roadmap):
 | T10 | External API availability/rate limits/terms (e.g. Open-Meteo non-commercial) | Missing data | Caching, timeouts, labelled fallbacks, recorded fixtures for tests |
 | T11 | Public bundling of `.claude/` and `knowledge/` | Leak if anyone files sensitive text | Secret scan covers them; policy in knowledge READMEs |
 | T12 | Instructor's guide not readable here | Misaligned scope | Owner to confirm requirements and whether a paid AI API is expected |
-| T13 | Gemma 4 path never executed | Demo risk | Run once on a WebGPU laptop and record evidence (existing open item) |
+| T13 | Gemma 4 path not run in the CI/sandbox (corrected 2026-12-12: the owner has run it successfully in Chrome) | Evidence risk, not a functional gap | File a screenshot or recording of the owner's Gemma session as evidence |
 
 ---
 

@@ -118,3 +118,16 @@ agents through copied Claude Code commands.
 | Local AI engine (consent, progress, cache, compatibility), real agent chat with retrieval and sources, Ask the Whole Team, Agent Generator, persistence | Main session (no subagents, to keep token use low) | `web/src/ai/*`, `web/src/pages/agentConsole/*`, `AgentConsolePage.tsx`, CSP in `netlify.toml` | Done |
 | Security re-review (trigger: new dependencies and network calls) | **Zara (security-reviewer)** | `docs/security-review.md` §9 | Approved: 0 Critical/High; S-10 Medium partly fixed (ONNX Runtime self-hosted), rest documented |
 | Tests | Main session | mocked unit/component tests; real-inference `web/e2e/local-ai.mjs` | 236/236 mocked; 17/17 real inference (Qwen, CPU); Gemma not executed (no WebGPU) |
+
+## Assignment 2 — research and agent-team preparation (2026-12-12)
+
+| Task | Performed by | Deliverables | Result |
+|---|---|---|---|
+| Preserve Assignment 1 | Main session | branch `release/assignment-1` at `2eecc76`; ADR-0007 | Branch pushed; tag `v1.0-assignment-1` created locally, push refused by the session proxy (HTTP 403) → owner action |
+| Verify Netlify deployment wiring (read-only) | Main session | `docs/research/a2-04-netlify-deployment.md` §4 | No GitHub deployments or commit statuses visible; live site not reachable from the sandbox → owner checklist; production untouched |
+| Official-docs research (Frankfurter, Nager.Date, Supabase Auth, Google OAuth, PWA, Netlify Functions, GitHub REST, OWASP, local AI limits, Apple HIG/Liquid Glass) | Main session | `docs/research/a2-01 … a2-08`, ADR-0006 | Done; sources with retrieval dates and evidence tags |
+| Team extension (D-6) | Main session acting in the Meta Agent role; no subagents spawned | 5 new agents, 7 new skills, 4 adapted roles, 23 knowledge folders | `validate_team.py` PASS |
+| Knowledge examples | Main session | 28 executable examples, `scripts/run-knowledge-examples.mjs`, `docs/assignment-2/knowledge-examples-results.md` | 28/28 passed; one example caught a wrong expected date (MRO working-day count) which was corrected |
+| Interview preparation | Main session | `docs/interviews/*` | Questions for Viktor, Ines, Zara, Mateo, Arjun. **Interviews not conducted** — the owner runs them |
+
+No application features, credentials, production deployment changes or merges to `main` were made.

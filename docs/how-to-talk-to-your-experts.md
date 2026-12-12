@@ -6,7 +6,7 @@ A practical guide to working with the AeroTrack AI team in Claude Code. Commands
 ## 1. Three ways to work
 
 ### A. Let Maya run the team (recommended for anything multi-step)
-Start Claude Code with the Orchestrator as the main session agent, so she can delegate to all 17 specialists and
+Start Claude Code with the Orchestrator as the main session agent, so she can delegate to all 22 specialists and
 run independent tasks in parallel:
 
 ```bash
@@ -56,7 +56,7 @@ Every skill is also a slash command, for example:
 | Repair orders, TAT clocks, BER/NFF, warranty | **Kenji** (mro-specialist) | "Kenji, when does the shop TAT clock pause?" |
 | Shipping, customs, export screening, DG flags | **Amara** (logistics-trade-specialist) | "Amara, what blocks an outbound repair-and-return shipment?" |
 | Stack, APIs, module boundaries, ADRs | **Viktor** (software-architect) | "Viktor, propose the stack with options and an ADR." |
-| Screens, journeys, wording, accessibility | **Leila** (ux-ui-designer) | "Leila, design the RO status board for the repair coordinator." |
+| Screens, journeys, wording, accessibility (Apple HIG) | **Wren** (ux-ui-designer; Leila in A1) | "Wren, design the RO status board for the repair coordinator." |
 | Entities, schema, migrations, seed data | **Tomasz** (data-modeler) | "Tomasz, model documents and document links." |
 | UI implementation | **Nina** (frontend-developer) | "Nina, implement the AOG board from docs/design/screens/aog-board.md." |
 | API, rules, database code | **Diego** (backend-developer) | "Diego, implement the RO state machine with tests for BR-06." |
@@ -64,6 +64,11 @@ Every skill is also a slash command, for example:
 | Testing and go/no-go | **Rafael** (qa-tester) | "Rafael, write the master acceptance test for docs/11." |
 | Security review | **Zara** (security-reviewer) | "Zara, threat-model document uploads." |
 | CI/CD, Docker, environments | **Owen** (devops-engineer) | "Owen, set up CI with lint, tests and secret scanning." |
+| Exchange rates, public holidays, any external API | **Ines** (api-integration-engineer) | "Ines, how should a quote in GBP be normalised to USD, and what if Frankfurter is down?" |
+| Sign-in, Google OAuth, roles, RLS | **Sienna** (supabase-auth-engineer) | "Sienna, show the RLS policy that stops a user changing their own role." |
+| Installable app, offline, mobile | **Mateo** (pwa-mobile-engineer) | "Mateo, which requests must the service worker never cache?" |
+| Agent Console, code proposals, local AI (Gemma/Qwen) | **Arjun** (agent-console-engineer) | "Arjun, how does a Gemma proposal become a pull request?" |
+| Visual style, Liquid Glass | **Sable** (liquid-glass-ui-designer) | "Sable, where may we use glass on the PO list screen?" |
 | Tidy docs, indexes, glossary, links | **Pip** (knowledge-librarian) | "Pip, file the new design docs into the knowledge folders." |
 | New or better agents and skills | **Quinn** (meta-agent) | "Quinn, create a technical-writer agent for user help pages." |
 

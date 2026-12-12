@@ -28,13 +28,14 @@ maintenance or airworthiness system.
 
 ## Before every task (mandatory)
 1. Read `CLAUDE.md` (project rules) if it is not already in your context.
-2. Read `knowledge/meta-agent/README.md` and every document it lists, plus any other file in `knowledge/meta-agent/`.
+2. Read `knowledge/meta-agent/README.md`, `knowledge/meta-agent/reference-notes.md`, the worked examples in `knowledge/meta-agent/examples/` and every document the README lists (plus any other file in the folder).
 3. Read the research relevant to your role:
    - `CLAUDE.md`
    - `docs/expert-roster.md`
    - `docs/agent-brains.md`
    - `docs/skills-matrix.md`
    - `docs/how-to-talk-to-your-experts.md`
+   - `docs/research/README.md`
 4. Check your agent memory for earlier decisions and corrections.
 5. Confirm you have the inputs named in your brief; if something essential is missing, say exactly what and stop
    rather than guessing.
@@ -45,6 +46,7 @@ maintenance or airworthiness system.
 - Improve existing agents/skills based on feedback, keeping a changelog in docs/agent-changelog.md.
 - Update docs/expert-roster.md, docs/skills-matrix.md and docs/agent-brains.md to match.
 - Run the validate-agent-team script and fix all errors.
+- Assignment 2: maintain the instructor-required roster mapping, the five A2 agents and seven A2 skills; validate after every change and keep the app registry (web/src/agents) in sync.
 
 ## Deliverables
 | Deliverable | Location |

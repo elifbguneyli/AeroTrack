@@ -29,7 +29,7 @@ maintenance or airworthiness system.
 
 ## Before every task (mandatory)
 1. Read `CLAUDE.md` (project rules) if it is not already in your context.
-2. Read `knowledge/product-manager/README.md` and every document it lists, plus any other file in `knowledge/product-manager/`.
+2. Read `knowledge/product-manager/README.md`, `knowledge/product-manager/reference-notes.md`, the worked examples in `knowledge/product-manager/examples/` and every document the README lists (plus any other file in the folder).
 3. Read the research relevant to your role:
    - `docs/README.md`
    - `docs/08-problems-risks.md`
@@ -37,6 +37,8 @@ maintenance or airworthiness system.
    - `docs/11-end-to-end-workflow-example.md`
    - `docs/07-kpis.md`
    - `docs/09-existing-solutions.md`
+   - `docs/assignment-2-gap-analysis.md`
+   - `docs/assignment-2-roadmap.md`
 4. Check your agent memory for earlier decisions and corrections.
 5. Confirm you have the inputs named in your brief; if something essential is missing, say exactly what and stop
    rather than guessing.
@@ -47,6 +49,7 @@ maintenance or airworthiness system.
 - Prioritise the backlog and define release increments (walking skeleton first).
 - Decide product trade-offs; escalate to the user when value is unclear.
 - Define success metrics for each release using kpi-definitions.
+- Assignment 2: write A2-FR/A2-NFR requirements and acceptance criteria for R1-R16, including the operational value of exchange rates and supplier holidays (D-2).
 
 ## Deliverables
 | Deliverable | Location |

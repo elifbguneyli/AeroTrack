@@ -1,11 +1,47 @@
 # Assignment 2 — Implementation Roadmap
 
-Status: **Draft for owner review — no implementation has started** · Date: 2026-12-12
+Status: **v1.1 — decisions approved by the owner; Phases 0–2 done (preparation only); Phase 3 interviews pending (owner-led); no A2 application features implemented** · Updated: 2026-12-12
 Inputs: [assignment-2-gap-analysis.md](assignment-2-gap-analysis.md) · Baseline commit `2eecc76` (254/254 tests, team validation PASS)
 
 Principles: extend, do not rebuild; keep the local AI (Gemma 4 E2B + Qwen fallback) as the default AI; no paid AI
 services; no secrets in the repository; every privileged action is authorised **on the server**; educational
 prototype guardrails and synthetic data rules apply throughout.
+
+## 0. Status at a glance (2026-12-12)
+
+| Phase | Status | Evidence |
+|---|---|---|
+| 0 Preserve A1 | **Partly done** — branch `release/assignment-1` pushed at `2eecc76`; annotated tag `v1.0-assignment-1` created locally but the push was refused (HTTP 403) by this session's git proxy → **owner creates the tag** on GitHub (Releases → new tag on `2eecc76`). Netlify wiring could not be read from here → owner checklist | [ADR-0007](decisions/ADR-0007-assignment-1-preservation-and-deployment.md), [a2-04 §4](research/a2-04-netlify-deployment.md) |
+| 1 Official-docs research | **Done** | [research/README.md](research/README.md) (a2-01 … a2-08) |
+| 2 Team and knowledge | **Done** — 23 agents, 32 skills, 23 knowledge folders, 28/28 examples pass, validator PASS | [expert-roster.md](expert-roster.md) §2a, [knowledge-examples-results.md](assignment-2/knowledge-examples-results.md) |
+| 3 Interviews | **Questions ready; not conducted** — the owner runs them in a new Claude Code session and captures screenshots | [interviews/README.md](interviews/README.md) |
+| 4–9 | Not started | — |
+
+### Owner decisions recorded 2026-12-12
+
+| ID | Decision |
+|---|---|
+| D-1 | **Approved:** tag + release branch. Verify Netlify wiring before any change that could affect the live A1 app. |
+| D-2 | **Approved:** Frankfurter (exchange rates) + Nager.Date (supplier-country holidays), both with real operational value. Note: Nager.Date moved to `nagerholidays.com` API v4; non-profit use is free, commercial use needs sponsorship ([a2-01](research/a2-01-external-data-apis.md)). |
+| D-3 | **Approved:** Supabase for auth, roles and audit only; business data stays local. |
+| D-4 | **Approved:** Gemma 4 primary + Claude Code proposal branches; no paid Anthropic API. **Owner correction:** Gemma 4 E2B has run successfully in the owner's Chrome (chat with agents; generated an agent "Alex"). This sandbox's lack of WebGPU is not evidence against that. |
+| D-5 | **Approved:** pull requests, automated gates, explicit `super_admin` approval, controlled merge, then Netlify redeploy. |
+| D-6 | **Approved with change:** mapped to the instructor's 12 roles (see [expert-roster.md §2a](expert-roster.md)). New: Ines (API integration), Sienna (Supabase Auth), Mateo (Mobile/PWA), Arjun (Agent Console **and** local AI owner), Sable (Liquid Glass UI). Adapted: Wren (was Leila), Zara (Security Engineer), Owen (Netlify Engineer), Rafael (QA Engineer). Supersedes the "identity-access / local-ai / integration engineer" proposal below. |
+| D-7 | **Approved in principle:** fine-grained, single-repo, expiring GitHub token, server-side only. Not created or requested yet. |
+| D-8 | **Approved:** allow only the public Supabase URL and publishable key; keep all other secret-scan rules. |
+| D-9 | **Approved:** the owner appoints their own account as `super_admin` manually. |
+| D-10 | **Approved:** ordinary users cannot chat with privileged agents, propose or approve code changes, or change their own roles. |
+| D-11 | **Answered:** live A1 site is https://aerotrack-mro.netlify.app and has received updates from `main`. The guide uses the Claude API; AeroTrack keeps local AI as a **documented architectural deviation** ([ADR-0006](decisions/ADR-0006-local-ai-instead-of-claude-api.md)), not as an instructor-approved change. |
+
+### Open questions for the owner (raised by Phase 2)
+
+| ID | Question | Recommendation |
+|---|---|---|
+| Q-1 | Keep Agent Console and local AI under one agent (Arjun), or split out a separate local-AI engineer? | Keep one owner (shared files, fewer handoffs) |
+| Q-2 | Accept the Leila → Wren rename (id `ux-ui-designer` unchanged)? | Accept; A1 records keep "Leila" |
+| Q-3 | Add `node scripts/run-knowledge-examples.mjs` to CI? | Yes, in the Phase 4 CI PR (it is offline and takes < 1 s) |
+| Q-4 | When to lock the A1 production deploy ("stop auto publishing")? | Before the first A2 merge to `main` |
+| Q-5 | Planned ADR numbers: ADR-0006/0007 are now used (local AI deviation; A1 preservation). Phase 3 ADRs become ADR-0008 … ADR-0012 | Accept renumbering |
 
 ---
 
@@ -20,11 +56,11 @@ team and knowledge → interviews → build → test → deploy → evidence. Ea
 | 1 | Scope and official-docs research | Priya, Viktor, Zara, new roles | Approve D-2..D-5 | A2 requirements + research notes with sources |
 | 2 | Team extension and knowledge folders | Quinn, Pip | Approve D-6 | Validation PASS; sources + tested examples in CI |
 | 3 | Expert interviews and ADRs | Maya with each expert | Read and confirm decisions | `docs/interviews/*` + ADR-0006..0011 accepted |
-| 4 | Auth, server-side authorization, secrets, CI gates | identity-access-engineer, Tomasz, Diego, Nina, Owen, Zara | Create Supabase project + Google OAuth client; set secrets in dashboards | Login works; RLS/role tests pass; Zara sign-off |
-| 5 | PWA | Nina, Leila, Owen | — | Installable; offline fallback; Lighthouse PWA checks |
-| 6 | External data API | integration-engineer, Diego, Sofia/Amara, Ingrid | — | Labelled external data, cached, fixture tests |
-| 7 | Agent Console change pipeline + GitHub + auto-deploy | Viktor, local-ai-engineer, integration-engineer, Nina, Zara | Create GitHub credential; set in Netlify | Propose → diff → approve → PR/commit → CI → deploy, audited |
-| 8 | How It Works and Resources | Leila, Nina, Priya, Pip | — | Pages live, links checked |
+| 4 | Auth, server-side authorization, secrets, CI gates | Sienna, Tomasz, Diego, Nina, Owen, Zara | Create Supabase project + Google OAuth client; set secrets in dashboards | Login works; RLS/role tests pass; Zara sign-off |
+| 5 | PWA | Mateo, Wren, Sable, Nina, Owen | — | Installable; offline fallback; Lighthouse PWA checks |
+| 6 | External data API | Ines, Diego, Sofia/Amara, Ingrid | — | Labelled external data, cached, fixture tests |
+| 7 | Agent Console change pipeline + GitHub + auto-deploy | Arjun, Viktor, Owen, Sienna, Nina, Zara | Create GitHub credential; set in Netlify | Propose → diff → approve → PR/commit → CI → deploy, audited |
+| 8 | How It Works and Resources | Wren, Sable, Nina, Priya, Pip | — | Pages live, links checked |
 | 9 | Verification, security review, release, evidence pack | Rafael, Zara, Harald, Owen, Maya | Final review; submit | Go/no-go; `v2.0-assignment-2`; evidence index |
 
 Phases 5, 6 and 8 are independent of each other and can run in parallel after Phase 4's foundation (routing,
@@ -32,7 +68,7 @@ config module, CSP approach) is merged. Phase 7 depends on Phase 4.
 
 ---
 
-## 2. Decisions requiring your approval
+## 2. Decisions as originally proposed (kept for the record; see §0 for the approved versions)
 
 | ID | Decision | Options | Recommendation |
 |---|---|---|---|
@@ -53,6 +89,10 @@ config module, CSP approach) is merged. Phase 7 depends on Phase 4.
 ## 3. Phases in detail
 
 ### Phase 0 — Preserve Assignment 1
+> **Status 2026-12-12:** `release/assignment-1` pushed. Tag push refused by the session proxy → owner action. Owner
+> checklist (Netlify site → Build & deploy: linked repo, production branch, base dir `web`; lock the current published
+> deploy; optional branch deploy of `release/assignment-1`; branch protection on `main`) is in
+> [a2-04 §4](research/a2-04-netlify-deployment.md). Nothing in production was changed.
 - Tag `v1.0-assignment-1` on `2eecc76`; create protected `release/assignment-1`; GitHub Release with links to the
   test report and security review.
 - Record the A1 Netlify URL; enable a branch deploy (or a second site) pinned to `release/assignment-1`.
@@ -77,13 +117,23 @@ config module, CSP approach) is merged. Phase 7 depends on Phase 4.
 - New skills: `supabase-auth-rls`, `server-side-authorization`, `pwa-offline`, `external-api-integration`,
   `agent-change-pipeline`, `secrets-and-config`. Update `security-review-checklist` and `devops-ci-cd` for a
   backend with secrets.
+> **Done 2026-12-12** with these differences: the skill set is `supabase-auth-rls`, `server-side-authorization-secrets`
+> (merges the planned `server-side-authorization` and `secrets-and-config`), `pwa-offline`, `external-api-integration`,
+> `agent-change-pipeline`, `local-ai-runtime`, `apple-design-language`; knowledge folders use `reference-notes.md`
+> instead of `sources.md`; executable examples run with `node scripts/run-knowledge-examples.mjs` (28/28 pass), not
+> yet in `npm run check` (Q-3).
 - Knowledge folders (all relevant agents, not only new ones): `sources.md` (official URLs, date checked, takeaway)
   and `examples/` with small snippets **executed by a Vitest file** (e.g. role-check helper, path allowlist,
   search/replace applier, FX normalisation, manifest validation). Pip files and indexes them.
 - **Exit:** `validate_team.py` PASS; example tests run in `npm run check`.
 
 ### Phase 3 — Direct technical interviews before implementation
-- Maya runs structured interviews, each recorded verbatim with questions, answers and resulting decisions in
+> **Updated 2026-12-12:** the **owner** conducts the interviews in a new Claude Code session (`claude --agent <id>`)
+> and captures screenshots; agents must not conduct them on the owner's behalf. Prepared questions for Viktor, Ines,
+> Zara, Mateo and Arjun are in [interviews/](interviews/README.md). Role names below are the original plan:
+> identity-access-engineer = Sienna, local-ai-engineer = Arjun, integration-engineer = Ines, Leila = Wren.
+> The ADRs listed below are renumbered ADR-0008 … ADR-0012 (Q-5).
+- Original plan: Maya runs structured interviews, each recorded verbatim with questions, answers and resulting decisions in
   `docs/interviews/YYYY-MM-DD-<agent>.md`:
   - Viktor: A2 architecture, function boundaries, config module, proposal pipeline.
   - identity-access-engineer + Tomasz: auth flows, tables, RLS policies, role bootstrap.

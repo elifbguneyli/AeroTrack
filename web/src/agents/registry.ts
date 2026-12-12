@@ -25,7 +25,8 @@ const ORDER = [
   'orchestrator', 'product-manager', 'aviation-domain-expert', 'business-analyst', 'procurement-specialist',
   'mro-specialist', 'logistics-trade-specialist', 'software-architect', 'ux-ui-designer', 'data-modeler',
   'frontend-developer', 'backend-developer', 'analytics-dashboard-developer', 'qa-tester', 'security-reviewer',
-  'devops-engineer', 'knowledge-librarian', 'meta-agent',
+  'devops-engineer', 'api-integration-engineer', 'supabase-auth-engineer', 'pwa-mobile-engineer',
+  'agent-console-engineer', 'liquid-glass-ui-designer', 'knowledge-librarian', 'meta-agent',
 ];
 
 function rank(id: string): number {

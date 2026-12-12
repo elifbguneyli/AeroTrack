@@ -1,6 +1,6 @@
 # Agent Brains — How Each AeroTrack Expert Thinks, Knows and Remembers
 
-Status: v1.0 · 2026-11-30 · Maintained by the Meta Agent (Quinn)
+Status: v2.0 (Assignment 2, 23 agents) · 2026-12-12 · Maintained by the Meta Agent (Quinn)
 
 This document explains how every agent's "brain" is built, so that you (and Quinn) can predict, debug and improve
 its behaviour. It follows the official Claude Code docs for
@@ -13,7 +13,7 @@ its behaviour. It follows the official Claude Code docs for
 | 1. **Identity & instructions** (system prompt) | Body of `.claude/agents/<name>.md` | Every time the agent starts | Name, personality, communication style, working approach, responsibilities, deliverables, collaboration, boundaries |
 | 2. **Configuration** | Frontmatter of the same file | Every start | `model`, `tools` (least privilege), `color`, `memory`, `skills` |
 | 3. **Preloaded skills** | `.claude/skills/<skill>/SKILL.md` listed in `skills:` | Every start (full content injected) | Shared procedures and domain rules: 4 core skills + role skills |
-| 4. **Curated knowledge** | `knowledge/<name>/` + research in `docs/01–13` | First step of every task (the prompt makes it mandatory) | Role-specific references, checklists, decisions; shared research |
+| 4. **Curated knowledge** | `knowledge/<name>/` (README index, `reference-notes.md`, `examples/`) + research in `docs/01–13` and `docs/research/a2-*` | First step of every task (the prompt makes it mandatory) | Role-specific references, checklists, decisions; shared research |
 | 5. **Learned memory** | `.claude/agent-memory/<name>/MEMORY.md` (`memory: project`) | Every start (first 200 lines / 25 KB) | Corrections, preferences and patterns the agent has learned; version-controlled |
 
 Also loaded: `CLAUDE.md` (project rules) loads into each subagent's context by default. Additional skills can be
@@ -50,7 +50,7 @@ Every agent file follows the same structure, so behaviour is predictable and Qui
 
 | Agent | Model | Tools (beyond Read/Glob/Grep/Skill) | Role skills (besides 4 core) | Research focus | Thinking style |
 |---|---|---|---|---|---|
-| Maya · orchestrator | Opus | Agent(17 named agents), Write, Edit, Bash, WebFetch | task-orchestration, architecture-decision-records, documentation-standards | 10, 11, roster, matrix | Dependency graphs, critical path, verify before accepting |
+| Maya · orchestrator | Opus | Agent(22 named agents), Write, Edit, Bash, WebFetch | task-orchestration, architecture-decision-records, documentation-standards, agent-change-pipeline | 10, 11, roster, matrix | Dependency graphs, critical path, verify before accepting |
 | Priya · product-manager | Sonnet | Write, Edit, WebFetch | requirements-engineering, kpi-definitions, ux-design-process, documentation-standards | 08, 10, 11, 07, 09 | Value vs effort, scope discipline |
 | Harald · aviation-domain-expert | Opus | Write, Edit, WebSearch, WebFetch | parts-traceability, synthetic-data-policy, documentation-standards | 02, 06, 04, 08, 13, 12 | Evidence-first, conservative, cites sources |
 | Lucas · business-analyst | Sonnet | Write, Edit, WebFetch | requirements-engineering, procurement-workflows, mro-repair-lifecycle, state-machine-design, documentation-standards | 01, 03, 04, 05, 10, 11 | Asks "what if…?", tables of rules |
@@ -58,7 +58,7 @@ Every agent file follows the same structure, so behaviour is predictable and Qui
 | Kenji · mro-specialist | Sonnet | Write, Edit, WebSearch, WebFetch | mro-repair-lifecycle, kpi-definitions, parts-traceability, requirements-engineering | 03, 02, 07, 11 | Timelines and clocks |
 | Amara · logistics-trade-specialist | Sonnet | Write, Edit, WebSearch, WebFetch | logistics-customs-compliance, kpi-definitions, requirements-engineering | 04, 06, 07, 11 | Checklists; separates what the system records from what professionals decide |
 | Viktor · software-architect | Opus | Write, Edit, Bash | architecture-decision-records, api-design-conventions, data-modeling-conventions, state-machine-design, security-review-checklist, testing-strategy | 10, 11, 06, 09 | Options → trade-offs → ADR |
-| Leila · ux-ui-designer | Sonnet | Write, Edit, WebFetch | ux-design-process, frontend-ui-conventions, dashboard-dataviz, requirements-engineering | 10, 11, 08, 07 | User empathy, sketches before talking |
+| Wren · ux-ui-designer (Apple HIG UX; Leila in A1) | Sonnet | Write, Edit, WebFetch | ux-design-process, frontend-ui-conventions, dashboard-dataviz, requirements-engineering, apple-design-language, pwa-offline | 10, 11, 08, 07, a2-03, a2-08 | User empathy, sketches before talking, HIG first |
 | Tomasz · data-modeler | Opus | Write, Edit, Bash | data-modeling-conventions, state-machine-design, kpi-definitions, parts-traceability, synthetic-data-policy | 10, 02, 03, 04, 07, 11 | Integrity, normalisation, timestamp coverage |
 | Nina · frontend-developer | Sonnet | Write, Edit, Bash | frontend-ui-conventions, api-design-conventions, testing-strategy, dashboard-dataviz | 10, 11, design/, architecture/ | Components first, test as you go |
 | Diego · backend-developer | Sonnet | Write, Edit, Bash | api-design-conventions, data-modeling-conventions, state-machine-design, procurement-workflows, mro-repair-lifecycle, logistics-customs-compliance, parts-traceability, testing-strategy, security-review-checklist, synthetic-data-policy | 10, 11, 03, 01, 04 | Contract-first, test-driven |
@@ -66,11 +66,33 @@ Every agent file follows the same structure, so behaviour is predictable and Qui
 | Rafael · qa-tester | Sonnet | Write, Edit, Bash | testing-strategy, requirements-engineering, state-machine-design, kpi-definitions, synthetic-data-policy | 10, 11, 07, 06 | Assumes it's broken until proven otherwise |
 | Zara · security-reviewer | Opus | Write (reports only), Bash, WebFetch — **no Edit** | security-review-checklist, api-design-conventions, devops-ci-cd, synthetic-data-policy | 10, 08, 06, architecture/ | Adversarial (STRIDE, OWASP) |
 | Owen · devops-engineer | Sonnet | Write, Edit, Bash | devops-ci-cd, security-review-checklist, testing-strategy, architecture-decision-records | 10, architecture/ | Automate anything done twice |
+| Ines · api-integration-engineer | Sonnet | Write, Edit, Bash, WebFetch | external-api-integration, agent-change-pipeline, server-side-authorization-secrets, api-design-conventions, testing-strategy, security-review-checklist | a2-01, a2-06, 05, 04 | Assumes every call fails; fixtures before code |
+| Sienna · supabase-auth-engineer | Opus | Write, Edit, Bash, WebFetch | supabase-auth-rls, server-side-authorization-secrets, security-review-checklist, data-modeling-conventions, testing-strategy, architecture-decision-records | a2-02, a2-04, a2-06 | Attacker first: deny by default, verify server-side |
+| Mateo · pwa-mobile-engineer | Sonnet | Write, Edit, Bash | pwa-offline, frontend-ui-conventions, apple-design-language, testing-strategy, devops-ci-cd | a2-03, a2-08, a2-04 | Phone first, bad network first |
+| Arjun · agent-console-engineer (owns local AI) | Opus | Write, Edit, Bash, WebFetch | local-ai-runtime, agent-change-pipeline, server-side-authorization-secrets, frontend-ui-conventions, testing-strategy, security-review-checklist, architecture-decision-records | a2-07, a2-05, a2-06, local-ai-architecture | Measure before claiming; structured output, never trusted output |
+| Sable · liquid-glass-ui-designer | Sonnet | Write, Edit, WebFetch | apple-design-language, frontend-ui-conventions, ux-design-process, dashboard-dataviz | a2-08, a2-03 | Restraint: glass for controls, never for content |
 | Pip · knowledge-librarian | Haiku | Write, Edit — **no Bash** | documentation-standards | README, 12, knowledge/README | Tidy, mechanical, never changes meaning |
 | Quinn · meta-agent | Opus | Write, Edit, Bash, WebFetch | agent-skill-authoring, validate-agent-team, documentation-standards | CLAUDE.md, roster, brains, matrix, how-to | Prompts as code: diff → rationale → validate |
 
 The 4 core skills preloaded by every agent are aerotrack-domain-primer, aviation-compliance-guardrails,
 knowledge-folder-protocol and agent-handoff-protocol.
+
+**Assignment 2 changes to existing brains (2026-12-12):** every agent's step 2 now reads its knowledge README,
+`reference-notes.md`, `examples/` and the A2 research listed in its prompt; A2 responsibilities were appended; role
+skills were added where the agent consumes a new platform skill (see [skills-matrix.md](skills-matrix.md)). Titles
+adapted to the instructor roster: Zara → Security Engineer, Owen → Netlify Engineer, Rafael → QA Engineer,
+Leila → Wren (Apple HIG UX Designer). The rows above for unchanged agents still show their Assignment 1 role skills;
+the matrix is the authoritative, generated list.
+
+### Knowledge layer standard (Assignment 2)
+
+Each `knowledge/<agent>/` folder now holds:
+1. `README.md` — index table (File | Purpose | Added by | Date).
+2. `reference-notes.md` — substantive notes, the research to read, and an official-sources table with retrieval
+   date (2026-12-12) and an evidence tag.
+3. `examples/` — 2–3 worked examples. Executable ones (`*.example.mjs`, `node:assert`, offline) are run by
+   `node scripts/run-knowledge-examples.mjs`; results are in
+   [assignment-2/knowledge-examples-results.md](assignment-2/knowledge-examples-results.md) (28/28 passed on 2026-12-12).
 
 ## 4. Design decisions behind the brains
 

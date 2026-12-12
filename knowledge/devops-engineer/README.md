@@ -1,14 +1,14 @@
-# Knowledge folder — Owen (DevOps Engineer)
+# Knowledge folder — Owen (Netlify Engineer)
 
 Agent file: [`.claude/agents/devops-engineer.md`](../../.claude/agents/devops-engineer.md)
 
-This folder is Owen's curated, version-controlled knowledge. Owen reads this README and every
-document listed below **before every task**.
+This folder is Owen's curated, version-controlled knowledge. Owen reads this README, `reference-notes.md`, the
+worked examples in `examples/` and every document listed below **before every task**.
 
 ## What belongs here
 - Role-specific reference notes, checklists and templates that are too detailed for the agent prompt or a skill.
+- Summaries of official sources with URL and retrieval date, and worked examples (executable where feasible).
 - Decisions and conventions that affect this role (or links to them in `docs/decisions/`).
-- Summaries of external references (with source URL and date checked) relevant to this role.
 - Lessons learned that should be shared with the team (personal, ephemeral learnings go to agent memory in
   `.claude/agent-memory/devops-engineer/` instead).
 
@@ -17,14 +17,18 @@ document listed below **before every task**.
 - Real certificates (8130-3, EASA Form 1) or real part/serial numbers — synthetic data only.
 - Copies of whole research files: link to `docs/` instead of duplicating.
 - Final deliverables: those live in `docs/` (see the agent's Deliverables table); link them here if useful.
+- Anything non-public: this folder is bundled into the public site's AI Experts retrieval.
 
 ## Always-relevant research (read before tasks)
-- `docs/10-mvp-requirements.md`
-- `docs/architecture/ (when it exists)`
+- `docs/research/a2-04-netlify-deployment.md`
+- `docs/decisions/ADR-0007-assignment-1-preservation-and-deployment.md`
 
 ## Index of documents in this folder
 | File | Purpose | Added by | Date |
 |---|---|---|---|
 | README.md | This index | Meta Agent (Quinn) | 2026-11-30 |
+| reference-notes.md | Assignment 2 reference notes, official sources and retrieval dates | Maya (A2 preparation) | 2026-12-12 |
+| examples/01-env-scope-lint.example.mjs | Executable: Worked example 1 (Owen): lint a planned Netlify env var table (research 04): secrets Functions-only, production-only; | Maya (A2 preparation) | 2026-12-12 |
+| examples/02-a1-lock-runbook.md | Worked example 2 (Owen): freeze Assignment 1 before the first A2 merge (owner performs; ADR-0007) | Maya (A2 preparation) | 2026-12-12 |
 
-*Add one row per document. Keep file names lowercase-kebab-case, e.g. `tat-clock-rules.md`.*
+*Add one row per document. Keep file names lowercase-kebab-case; executable examples end in `.example.mjs`.*

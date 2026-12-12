@@ -83,6 +83,31 @@ export const SUGGESTED_QUESTIONS: Record<string, string[]> = {
     'Should large model files be hosted on Netlify or loaded from Hugging Face?',
     'Add the Playwright end-to-end tests to the CI pipeline.',
   ],
+  'api-integration-engineer': [
+    'How should we convert multi-currency quotes to USD with Frankfurter and label the rate date?',
+    'Which supplier countries in the seed data need Nager.Date holiday checks, and how do we cache them?',
+    'What should the app show when an external API is offline or rate-limited?',
+  ],
+  'supabase-auth-engineer': [
+    'How should the user_roles table and RLS policies stop users from changing their own role?',
+    'Walk through Google sign-in with a safe redirect after the code exchange.',
+    'Which Supabase keys are public and which must stay server-side?',
+  ],
+  'pwa-mobile-engineer': [
+    'What must the web app manifest contain for AeroTrack to be installable?',
+    'Which requests must never be cached by the service worker?',
+    'How should the offline fallback page behave on a phone?',
+  ],
+  'agent-console-engineer': [
+    'How can Gemma 4 propose code changes safely without writing raw diffs?',
+    'Describe the path from an approved proposal to a pull request and a Netlify redeploy.',
+    'What are the limits of a 2B-parameter local model for code proposals?',
+  ],
+  'liquid-glass-ui-designer': [
+    'Where should Liquid Glass be used in AeroTrack, and where never?',
+    'How do we keep glass surfaces readable with reduced transparency and increased contrast?',
+    'Propose a glass navigation bar for the mobile PWA.',
+  ],
   'knowledge-librarian': [
     'Which knowledge folders are still empty, and which existing documents should be filed in them?',
     'Check the docs folder for broken internal links.',

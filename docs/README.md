@@ -51,12 +51,24 @@ Every file uses the same tags so agents can tell facts from design choices:
 
 | File | Topic |
 |---|---|
-| [expert-roster.md](expert-roster.md) | The 18 expert agents: roles, deliverables, models, collaboration |
+| [expert-roster.md](expert-roster.md) | The 23 expert agents (18 from A1 + 5 for A2): roles, instructor-role mapping, models, collaboration |
 | [agent-brains.md](agent-brains.md) | How each agent's prompt, skills, knowledge and memory are built |
-| [skills-matrix.md](skills-matrix.md) | The 25 shared skills and which agent preloads which |
+| [skills-matrix.md](skills-matrix.md) | The 32 shared skills and which agent preloads which |
 | [how-to-talk-to-your-experts.md](how-to-talk-to-your-experts.md) | Usage guide with example prompts |
 | [agent-changelog.md](agent-changelog.md) | History of agent and skill changes |
 | [local-ai-architecture.md](local-ai-architecture.md) | Local in-browser AI for the AI Experts console: model evaluation (Gemma 4 E2B, Qwen fallback), architecture as built, CSP, privacy, limitations |
+
+## Assignment 2
+
+| File | Topic |
+|---|---|
+| [assignment-2-gap-analysis.md](assignment-2-gap-analysis.md) | Gap analysis against the 16 Assignment 2 requirements |
+| [assignment-2-roadmap.md](assignment-2-roadmap.md) | Approved decisions D-1…D-11, phased roadmap, owner actions |
+| [research/README.md](research/README.md) | Official-documentation research (a2-01 … a2-08) |
+| [interviews/README.md](interviews/README.md) | Owner-led expert interview questions and capture guide (not yet conducted) |
+| [decisions/ADR-0006-local-ai-instead-of-claude-api.md](decisions/ADR-0006-local-ai-instead-of-claude-api.md) | Architectural deviation: local AI instead of the Claude API |
+| [decisions/ADR-0007-assignment-1-preservation-and-deployment.md](decisions/ADR-0007-assignment-1-preservation-and-deployment.md) | Assignment 1 preservation and safe deployment strategy |
+| [assignment-2/knowledge-examples-results.md](assignment-2/knowledge-examples-results.md) | Results of the executable knowledge-folder examples |
 
 ## Key takeaways for the agent team
 
