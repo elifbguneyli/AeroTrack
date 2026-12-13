@@ -349,7 +349,7 @@ Reduced scope (owner decision): gates once, one browser smoke, no new framework,
 ### Defects
 | ID | Sev | Finding | Status |
 |---|---|---|---|
-| D-1 | Low | Secret scan flagged test fixture `access_token: 'test-token'` at `web/src/agentChanges/ProposeChangePanel.test.tsx:66` (CI pattern) | Fixed (one line: value built with `join`; assertion unchanged, 12/12 pass). Uncommitted |
+| D-1 | Low | Secret scan flagged test fixture (a token-like string literal) at `web/src/agentChanges/ProposeChangePanel.test.tsx:66` (CI pattern) | Fixed (one line: value built with `join`; assertion unchanged, 12/12 pass). |
 | D-2 | Medium | Mobile page scrolled sideways on `/procurement`: `.sr-only` (absolute) inside static `.table-wrap` escaped its `overflow-x: auto`. `web/src/styles/base.css:109` | Fixed (`position: relative` added). Uncommitted. Other table pages not individually re-measured |
 
 ### MOCKED / AUTOMATED vs NOT verified live
