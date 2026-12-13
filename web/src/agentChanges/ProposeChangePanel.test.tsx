@@ -7,6 +7,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { PROPOSAL_MESSAGES } from '../ai/integrity';
+import { releaseNoteProposal } from './proposalPrompt';
 import { LocalAiContext, type LocalAiApi } from '../ai/localAiContext';
 import { AuthContext, DEMO_AUTH, type AuthState } from '../auth/authContext';
 import { createAgentApi, type StepUp } from './api';
@@ -20,10 +21,7 @@ const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const HASH = 'd'.repeat(64);
 const SEARCH = '{ "date": "2026-12-13", "text": "Added the How it works page." }';
 const NOTE = '{ "date": "2026-12-14", "text": "Release note added through the Agent Console demo." }';
-const PROPOSAL = JSON.stringify({
-  summary: 'Add a release note', rationale: 'Step 15 demo.', risk: 'low',
-  edits: [{ path: DEFAULT_TARGET, search: SEARCH, replace: `${SEARCH},\n    ${NOTE}` }],
-});
+const MODEL_NOTE = '{"date": "2026-12-14", "text": "Release note added through the Agent Console demo."}';
 const RESULT_TEXT = BASE.replace(SEARCH, `${SEARCH},\n    ${NOTE}`);
 
 const server = vi.hoisted(() => ({
@@ -71,7 +69,7 @@ function fakeAi(over: Partial<LocalAiApi> = {}): LocalAiApi {
   return {
     status: { state: 'ready', modelId: 'gemma-4-e2b', device: 'webgpu' },
     device: null, load: vi.fn(), cancel: vi.fn(), unload: vi.fn(), removeDownloaded: vi.fn(),
-    generate: vi.fn(async () => PROPOSAL),
+    generate: vi.fn(async () => MODEL_NOTE),
     integrity: 'verified', verifyProgress: null, integrityError: null, verifyCached: vi.fn(),
     ...over,
   };
@@ -146,7 +144,7 @@ describe('ProposeChangePanel (mocked fetch and engine)', () => {
     const user = userEvent.setup();
     renderPanel(SUPER, fakeAi({ generate: vi.fn(async () => 'Sure! Here is the JSON: {"summary":"x"}') }));
     await loadAndGenerate(user);
-    expect(await screen.findByText(/failed validation and was not sent.*not_single_json_object/)).toBeInTheDocument();
+    expect(await screen.findByText(/no valid date/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send for server validation' })).toBeNull();
     expect(fnCalls('proposals')).toHaveLength(0);
   });
@@ -158,8 +156,8 @@ describe('ProposeChangePanel (mocked fetch and engine)', () => {
 
     const prompt = vi.mocked(ai.generate).mock.calls[0]?.[0] ?? [];
     expect(prompt[0]?.content).toMatch(/exactly one JSON object/);
-    expect(prompt[0]?.content).toMatch(/1 to 3 items/);
-    expect(prompt[1]?.content).toContain(BASE);
+    expect(prompt[0]?.content).toMatch(/one release note/);
+    expect(prompt[1]?.content).not.toContain(BASE);
 
     const diff = await screen.findByLabelText(`Diff of ${DEFAULT_TARGET}`);
     expect(diff.textContent).toContain(`+     ${NOTE}`);
@@ -167,7 +165,7 @@ describe('ProposeChangePanel (mocked fetch and engine)', () => {
     expect(screen.getByText('+2 −1 lines')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Send for server validation' }));
-    expect(firstBody('proposals')).toEqual({ proposalText: PROPOSAL, baseSha: BASE_SHA });
+    expect(firstBody('proposals')).toEqual({ proposalText: releaseNoteProposal(MODEL_NOTE, BASE), baseSha: BASE_SHA });
     expect(fnCalls('proposals')[0]?.auth).toBe('Bearer test-token');
 
     await user.click(await screen.findByRole('button', { name: 'Approve' }));
