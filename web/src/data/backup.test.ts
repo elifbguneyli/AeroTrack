@@ -7,7 +7,11 @@ import { loadState, type MigrationMap } from './persistence';
 import { BackupFailedError, ReadOnlyError, MAX_IMPORT_CHARS, MAX_VERSIONED_BACKUPS, listVersionedBackups, writeVersionedBackup } from './backup';
 import { StorageError } from './errors';
 import type { SupplierInput } from './repository';
+import { SCHEMA_VERSION } from '../domain/types';
 
+/** The schema this build understands, and the next one (a "future build" for the forward-guard and migration-mechanics tests). */
+const CUR = SCHEMA_VERSION;
+const NEXT = CUR + 1;
 const TODAY = '2026-11-30';
 const NOW = '2026-11-30T10:00:00.000Z';
 const seed = () => JSON.parse(JSON.stringify(generateSeed(TODAY)));
@@ -20,19 +24,19 @@ const supplierInput = (over: Partial<SupplierInput> = {}): SupplierInput => ({
   contactEmail: 'anna.b@example.com',
   ...over,
 });
-/** A v2-shaped envelope as a future build would store it (extra field, schemaVersion 2). */
-const v2Raw = () => JSON.stringify({ ...seed(), schemaVersion: 2, futureField: { fx: 'ECB' } });
+/** An envelope as a future build (schema NEXT) would store it, with an extra field. */
+const futureRaw = () => JSON.stringify({ ...seed(), schemaVersion: NEXT, futureField: { fx: 'ECB' } });
 const mk = (initial: Record<string, string> = {}, extra: Partial<Parameters<typeof createStore>[0]> = {}) => {
   const storage = createMemoryStorage(initial);
   return { storage, store: createStore({ storage, today: () => TODAY, now: () => NOW, ...extra }) };
 };
 const backupKeys = (s: KeyValueStorage) => listVersionedBackups(s);
-/** Fake v1 -> v2 migration: adds a field and renames nothing destructive. */
-const FAKE: MigrationMap = { 1: (s) => ({ ...s, migratedMarker: true }) };
+/** Fake CUR -> NEXT migration: adds a field and renames nothing destructive. */
+const FAKE: MigrationMap = { [CUR]: (s) => ({ ...s, migratedMarker: true }) };
 
 describe('forward guard (newer schema)', () => {
   it('v2 envelope loaded by v1 code: read-only, notice, storage byte-identical', async () => {
-    const raw = v2Raw();
+    const raw = futureRaw();
     const { storage, store } = mk({ [STORAGE_KEYS.db]: raw });
     expect(store.isReadOnly()).toBe(true);
     expect(store.getNotice()?.kind).toBe('READ_ONLY_NEWER_SCHEMA');
@@ -48,7 +52,7 @@ describe('forward guard (newer schema)', () => {
   });
 
   it('loadState on newer data never asks for a write or a backup', () => {
-    const res = loadState(v2Raw(), TODAY);
+    const res = loadState(futureRaw(), TODAY);
     expect(res.readOnly).toBe(true);
     expect(res.needsSave).toBe(false);
     expect(res.backupRaw).toBeUndefined();
@@ -63,10 +67,10 @@ describe('forward guard (newer schema)', () => {
   });
 
   it('read-only export returns the stored newer data unmodified; import is refused', async () => {
-    const raw = v2Raw();
+    const raw = futureRaw();
     const { store } = mk({ [STORAGE_KEYS.db]: raw });
     const env = store.exportBackup();
-    expect(env.schemaVersion).toBe(2);
+    expect(env.schemaVersion).toBe(NEXT);
     expect(env.data).toEqual(JSON.parse(raw));
     const good = JSON.stringify(mk().store.exportBackup());
     const res = await store.importBackup(good);
@@ -99,7 +103,7 @@ describe('multi-tab', () => {
     const { storage, store } = mk({}, { listenToStorageEvents: true });
     const before = store.getSnapshot();
     expect(store.isReadOnly()).toBe(false);
-    const raw = v2Raw();
+    const raw = futureRaw();
     storage.setItem(STORAGE_KEYS.db, raw); // tab B migrated to v2
     window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEYS.db, newValue: raw }));
     expect(store.isReadOnly()).toBe(true);
@@ -112,7 +116,7 @@ describe('multi-tab', () => {
   });
 
   it('a storage event with a readable value after read-only lifts read-only (rollback/restore)', () => {
-    const { storage, store } = mk({ [STORAGE_KEYS.db]: v2Raw() }, { listenToStorageEvents: true });
+    const { storage, store } = mk({ [STORAGE_KEYS.db]: futureRaw() }, { listenToStorageEvents: true });
     expect(store.isReadOnly()).toBe(true);
     const good = JSON.stringify(generateSeed(TODAY));
     storage.setItem(STORAGE_KEYS.db, good);
@@ -124,7 +128,7 @@ describe('multi-tab', () => {
   it('compare-and-set: a write after another tab stored a newer schema is aborted', async () => {
     const { storage, store } = mk();
     expect(store.isReadOnly()).toBe(false);
-    const raw = v2Raw();
+    const raw = futureRaw();
     storage.setItem(STORAGE_KEYS.db, raw); // other tab wrote v2; this tab got no event
     await expect(store.suppliers.create(supplierInput())).rejects.toBeInstanceOf(ReadOnlyError);
     expect(storage.getItem(STORAGE_KEYS.db)).toBe(raw);
@@ -137,23 +141,23 @@ describe('multi-tab', () => {
     const donor = mk();
     const text = JSON.stringify(donor.store.exportBackup());
     const { storage, store } = mk();
-    const raw = v2Raw();
+    const raw = futureRaw();
     storage.setItem(STORAGE_KEYS.db, raw);
     expect(await store.importBackup(text)).toMatchObject({ ok: false, code: 'READ_ONLY' });
     expect(storage.getItem(STORAGE_KEYS.db)).toBe(raw);
   });
 });
 
-describe('pre-migration backup (injected fake v1 -> v2)', () => {
+describe('pre-migration backup (injected fake migration to the next schema)', () => {
   const v1 = () => JSON.stringify(generateSeed(TODAY));
   it('writes a versioned backup of the exact v1 bytes before saving v2', () => {
     const raw = v1();
-    const { storage, store } = mk({ [STORAGE_KEYS.db]: raw }, { migrations: FAKE, currentSchemaVersion: 2 });
+    const { storage, store } = mk({ [STORAGE_KEYS.db]: raw }, { migrations: FAKE, currentSchemaVersion: NEXT });
     const keys = backupKeys(storage);
-    expect(keys).toEqual([`${BACKUP_KEY_PREFIX}1:${NOW}`]);
+    expect(keys).toEqual([`${BACKUP_KEY_PREFIX}${CUR}:${NOW}`]);
     expect(storage.getItem(keys[0]!)).toBe(raw);
-    expect(JSON.parse(storage.getItem(STORAGE_KEYS.db) as string).schemaVersion).toBe(2);
-    expect(store.getSnapshot().schemaVersion).toBe(2);
+    expect(JSON.parse(storage.getItem(STORAGE_KEYS.db) as string).schemaVersion).toBe(NEXT);
+    expect(store.getSnapshot().schemaVersion).toBe(NEXT);
     expect(store.isReadOnly()).toBe(false);
   });
 
@@ -165,10 +169,10 @@ describe('pre-migration backup (injected fake v1 -> v2)', () => {
       if (k.startsWith(BACKUP_KEY_PREFIX)) throw new Error('quota');
       orig(k, v);
     };
-    const store = createStore({ storage: mem, today: () => TODAY, now: () => NOW, migrations: FAKE, currentSchemaVersion: 2 });
+    const store = createStore({ storage: mem, today: () => TODAY, now: () => NOW, migrations: FAKE, currentSchemaVersion: NEXT });
     expect(mem.getItem(STORAGE_KEYS.db)).toBe(raw);
     expect(store.getNotice()?.kind).toBe('BACKUP_FAILED');
-    expect(store.getSnapshot().schemaVersion).toBe(2); // usable in memory
+    expect(store.getSnapshot().schemaVersion).toBe(NEXT); // usable in memory
   });
 
   it('keeps at most 3 versioned backups, newest last', () => {
@@ -197,12 +201,12 @@ describe('pre-migration backup (injected fake v1 -> v2)', () => {
   });
 
   it.each([
-    ['a throwing step', { 1: () => { throw new Error('boom'); } } as MigrationMap],
+    ['a throwing step', { [CUR]: () => { throw new Error('boom'); } } as MigrationMap],
     ['a missing step', {} as MigrationMap],
-    ['an invalid shape after migrating', { 1: () => ({ schemaVersion: 2 }) } as MigrationMap],
+    ['an invalid shape after migrating', { [CUR]: () => ({ schemaVersion: NEXT }) } as MigrationMap],
   ])('P2: %s -> read-only MIGRATION_FAILED, stored value untouched, never reset', async (_n, migrations) => {
     const raw = v1();
-    const { storage, store } = mk({ [STORAGE_KEYS.db]: raw }, { migrations, currentSchemaVersion: 2 });
+    const { storage, store } = mk({ [STORAGE_KEYS.db]: raw }, { migrations, currentSchemaVersion: NEXT });
     expect(store.isReadOnly()).toBe(true);
     expect(store.getNotice()?.kind).toBe('MIGRATION_FAILED');
     expect(store.getSnapshot().suppliers.length).toBe(11); // view of the un-migrated data
@@ -221,7 +225,7 @@ describe('pre-migration backup (injected fake v1 -> v2)', () => {
       if (blocked && k.startsWith(BACKUP_KEY_PREFIX)) throw new Error('quota');
       orig(k, v);
     };
-    const store = createStore({ storage: mem, today: () => TODAY, now: () => NOW, migrations: FAKE, currentSchemaVersion: 2 });
+    const store = createStore({ storage: mem, today: () => TODAY, now: () => NOW, migrations: FAKE, currentSchemaVersion: NEXT });
     expect(store.getNotice()?.kind).toBe('BACKUP_FAILED');
     expect(store.getNotice()?.message).toMatch(/export a backup now/i);
     await expect(store.suppliers.create(supplierInput())).rejects.toBeInstanceOf(StorageError);
@@ -232,7 +236,7 @@ describe('pre-migration backup (injected fake v1 -> v2)', () => {
     const keys = backupKeys(mem);
     expect(keys).toHaveLength(1);
     expect(mem.getItem(keys[0]!)).toBe(raw);
-    expect(JSON.parse(mem.getItem(STORAGE_KEYS.db) as string).schemaVersion).toBe(2);
+    expect(JSON.parse(mem.getItem(STORAGE_KEYS.db) as string).schemaVersion).toBe(NEXT);
   });
 
   it('P1b: an owed corruption backup also blocks writes until it succeeds', async () => {
@@ -255,7 +259,7 @@ describe('pre-migration backup (injected fake v1 -> v2)', () => {
     const raw = v1();
     const storage = createMemoryStorage({ [STORAGE_KEYS.db]: raw });
     let t = 0;
-    const store = createStore({ storage, today: () => TODAY, now: () => `2026-11-30T10:00:0${t++}.000Z`, migrations: FAKE, currentSchemaVersion: 2 });
+    const store = createStore({ storage, today: () => TODAY, now: () => `2026-11-30T10:00:0${t++}.000Z`, migrations: FAKE, currentSchemaVersion: NEXT });
     const migKey = backupKeys(storage)[0]!;
     const text = JSON.stringify(store.exportBackup());
     for (let i = 0; i < 4; i++) expect(await store.importBackup(text)).toMatchObject({ ok: true });
@@ -286,7 +290,7 @@ describe('pre-migration backup (injected fake v1 -> v2)', () => {
 
   it('rollback safety: data saved by the migrated "v2 build" is read-only and untouched in a v1 build', async () => {
     const storage = createMemoryStorage({ [STORAGE_KEYS.db]: v1() });
-    createStore({ storage, today: () => TODAY, now: () => NOW, migrations: FAKE, currentSchemaVersion: 2 });
+    createStore({ storage, today: () => TODAY, now: () => NOW, migrations: FAKE, currentSchemaVersion: NEXT });
     const v2Stored = storage.getItem(STORAGE_KEYS.db) as string;
     const old = createStore({ storage, today: () => TODAY, now: () => NOW }); // the real v1 build
     expect(old.isReadOnly()).toBe(true);
@@ -299,7 +303,7 @@ describe('backup export / import', () => {
   it('exports the documented envelope', () => {
     const { store } = mk();
     const env = store.exportBackup();
-    expect(env).toMatchObject({ app: 'aerotrack', kind: 'backup', schemaVersion: 1, exportedAt: NOW });
+    expect(env).toMatchObject({ app: 'aerotrack', kind: 'backup', schemaVersion: CUR, exportedAt: NOW });
     expect(env.data).toEqual(store.getSnapshot());
   });
 
@@ -311,7 +315,7 @@ describe('backup export / import', () => {
     expect(b.store.getSnapshot()).not.toEqual(a.store.getSnapshot());
     const before = b.storage.getItem(STORAGE_KEYS.db);
     const res = await b.store.importBackup(text);
-    expect(res).toMatchObject({ ok: true, droppedCount: 0, migrated: false, legacyFormat: false, fromSchemaVersion: 1 });
+    expect(res).toMatchObject({ ok: true, droppedCount: 0, migrated: false, legacyFormat: false, fromSchemaVersion: CUR });
     expect(b.store.getSnapshot()).toEqual(a.store.getSnapshot());
     expect(JSON.parse(b.storage.getItem(STORAGE_KEYS.db) as string)).toEqual(a.store.getSnapshot());
     const key = res.ok ? res.safetyBackupKey : null;
@@ -349,7 +353,7 @@ describe('backup export / import', () => {
     expect(store.getSnapshot()).toBe(snap);
     expect(backupKeys(storage)).toEqual([]);
   };
-  const env = (over: Record<string, unknown> = {}) => ({ app: 'aerotrack', kind: 'backup', schemaVersion: 1, exportedAt: NOW, data: generateSeed(TODAY), ...over });
+  const env = (over: Record<string, unknown> = {}) => ({ app: 'aerotrack', kind: 'backup', schemaVersion: CUR, exportedAt: NOW, data: generateSeed(TODAY), ...over });
 
   it('rejects corrupt JSON', () => rejects('{nope', 'NOT_JSON'));
   it('rejects a non-object / foreign JSON', async () => {
@@ -358,14 +362,14 @@ describe('backup export / import', () => {
     await rejects(JSON.stringify(env({ app: 'other' })), 'BAD_ENVELOPE');
   });
   it('rejects the wrong kind', () => rejects(JSON.stringify(env({ kind: 'export' })), 'WRONG_KIND'));
-  it('rejects a newer schema', () => rejects(JSON.stringify(env({ schemaVersion: 2, data: { ...generateSeed(TODAY), schemaVersion: 2 } })), 'NEWER_SCHEMA'));
+  it('rejects a newer schema', () => rejects(JSON.stringify(env({ schemaVersion: NEXT, data: { ...generateSeed(TODAY), schemaVersion: NEXT } })), 'NEWER_SCHEMA'));
   it('rejects mismatching or missing data / version', async () => {
     await rejects(JSON.stringify(env({ schemaVersion: 0 })), 'BAD_ENVELOPE');
-    await rejects(JSON.stringify(env({ data: { ...generateSeed(TODAY), schemaVersion: 2 } })), 'BAD_ENVELOPE');
+    await rejects(JSON.stringify(env({ data: { ...generateSeed(TODAY), schemaVersion: NEXT } })), 'BAD_ENVELOPE');
     await rejects(JSON.stringify(env({ data: null })), 'BAD_ENVELOPE');
   });
   it('rejects data that fails the envelope check instead of resetting to demo data', () =>
-    rejects(JSON.stringify(env({ data: { schemaVersion: 1, suppliers: [] } })), 'INVALID_DATA'));
+    rejects(JSON.stringify(env({ data: { schemaVersion: CUR, suppliers: [] } })), 'INVALID_DATA'));
   it('rejects oversize input', () => rejects(' '.repeat(MAX_IMPORT_CHARS + 1), 'TOO_LARGE'));
   it('rejects non-string input without throwing', async () => {
     const { store } = mk();
@@ -386,10 +390,10 @@ describe('backup export / import', () => {
   });
 
   it('import runs the migrations: older-schema backup is upgraded and flagged', async () => {
-    const { store } = mk({}, { migrations: FAKE, currentSchemaVersion: 2 });
+    const { store } = mk({}, { migrations: FAKE, currentSchemaVersion: NEXT });
     const res = await store.importBackup(JSON.stringify(env()));
-    expect(res).toMatchObject({ ok: true, migrated: true, fromSchemaVersion: 1 });
-    expect(store.getSnapshot().schemaVersion).toBe(2);
+    expect(res).toMatchObject({ ok: true, migrated: true, fromSchemaVersion: CUR });
+    expect(store.getSnapshot().schemaVersion).toBe(NEXT);
   });
 
   it('a failing safety backup leaves state unchanged and reports BACKUP_FAILED', async () => {
@@ -428,7 +432,7 @@ describe('backup export / import', () => {
 
 describe('read-only negatives (every mutation path)', () => {
   const mkReadOnly = () => {
-    const raw = v2Raw();
+    const raw = futureRaw();
     return { raw, ...mk({ [STORAGE_KEYS.db]: raw }) };
   };
   it.each([
@@ -445,7 +449,7 @@ describe('read-only negatives (every mutation path)', () => {
 
   it('after CAS-triggered read-only, resetDemoData is rejected and storage unchanged', async () => {
     const { storage, store } = mk();
-    const raw = v2Raw();
+    const raw = futureRaw();
     storage.setItem(STORAGE_KEYS.db, raw);
     await expect(store.suppliers.create(supplierInput())).rejects.toBeInstanceOf(ReadOnlyError);
     await expect(store.resetDemoData()).rejects.toBeInstanceOf(ReadOnlyError);
@@ -454,7 +458,7 @@ describe('read-only negatives (every mutation path)', () => {
 
   it('resetDemoData directly after another tab wrote a newer schema: no reset (CAS), data untouched', async () => {
     const { storage, store } = mk();
-    const raw = v2Raw();
+    const raw = futureRaw();
     storage.setItem(STORAGE_KEYS.db, raw);
     await expect(store.resetDemoData()).rejects.toBeInstanceOf(ReadOnlyError);
     expect(storage.getItem(STORAGE_KEYS.db)).toBe(raw);
@@ -521,7 +525,7 @@ describe('storage event edge cases', () => {
   });
 
   it('read-only stays read-only when another tab clears the key', () => {
-    const { storage, store } = mk({ [STORAGE_KEYS.db]: v2Raw() }, { listenToStorageEvents: true });
+    const { storage, store } = mk({ [STORAGE_KEYS.db]: futureRaw() }, { listenToStorageEvents: true });
     storage.removeItem(STORAGE_KEYS.db);
     fire(null);
     expect(store.isReadOnly()).toBe(true);
@@ -529,11 +533,11 @@ describe('storage event edge cases', () => {
   });
 
   it('older-version newValue: migrated in memory only, nothing written', () => {
-    const { storage, store } = mk({}, { migrations: FAKE, currentSchemaVersion: 2, listenToStorageEvents: true });
+    const { storage, store } = mk({}, { migrations: FAKE, currentSchemaVersion: NEXT, listenToStorageEvents: true });
     const v1raw = JSON.stringify(generateSeed(TODAY));
     storage.setItem(STORAGE_KEYS.db, v1raw);
     fire(v1raw);
-    expect(store.getSnapshot().schemaVersion).toBe(2);
+    expect(store.getSnapshot().schemaVersion).toBe(NEXT);
     expect(storage.getItem(STORAGE_KEYS.db)).toBe(v1raw);
     store.dispose();
   });
@@ -552,7 +556,7 @@ describe('import hardening', () => {
   it('__proto__ / constructor keys in imported records do not pollute and are not kept', async () => {
     const s = seed();
     s.suppliers[0] = JSON.parse('{"__proto__":{"polluted":true},"constructor":{"x":1},"id":"x"}');
-    const text = JSON.stringify({ app: 'aerotrack', kind: 'backup', schemaVersion: 1, exportedAt: NOW, data: s });
+    const text = JSON.stringify({ app: 'aerotrack', kind: 'backup', schemaVersion: CUR, exportedAt: NOW, data: s });
     const { store } = mk();
     const res = await store.importBackup(text);
     expect(res).toMatchObject({ ok: true });

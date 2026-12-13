@@ -30,7 +30,7 @@ import {
 } from '../domain/types';
 import { normalizeRecord, validateRecord, type FieldErrors } from '../domain/validation';
 import { applyTransition, type TransitionEntityType, type TransitionPayload } from '../domain/workflows';
-import { editableFields } from '../domain/workflows';
+import { editableFields, lockedUpdateFields } from '../domain/workflows';
 import { BlockedError, NotFoundError, StorageError, TransitionError, ValidationError } from './errors';
 import { BackupFailedError, buildEnvelope, parseBackupText, ReadOnlyError, writeVersionedBackup, type BackupEnvelope, type ImportResult, type StoreSafetyApi } from './backup';
 import { loadState, peekSchemaVersion, readOnlyNotice, type MigrationMap, type StoreNotice } from './persistence';
@@ -61,8 +61,8 @@ type Rec = Record<string, unknown>;
 const OWNED: Record<CollectionName, readonly string[]> = {
   suppliers: [],
   spareParts: [],
-  purchaseOrders: ['status', 'currency', 'originalPromisedDate', 'actualDeliveryDate', 'submittedAt', 'acknowledgedAt', 'shippedAt', 'receivedAt', 'closedAt', 'cancelledAt', 'cancelReason'],
-  repairOrders: ['status', 'sentDate', 'vendorReceivedDate', 'quoteReceivedDate', 'quoteApprovedDate', 'completedDate', 'returnedDate', 'closedDate', 'closeReason', 'quotedCost', 'finalCost', 'outcome'],
+  purchaseOrders: ['status', 'fx', 'originalPromisedDate', 'actualDeliveryDate', 'submittedAt', 'acknowledgedAt', 'shippedAt', 'receivedAt', 'closedAt', 'cancelledAt', 'cancelReason'],
+  repairOrders: ['status', 'quotedFx', 'finalFx', 'sentDate', 'vendorReceivedDate', 'quoteReceivedDate', 'quoteApprovedDate', 'completedDate', 'returnedDate', 'closedDate', 'closeReason', 'quotedCost', 'finalCost', 'outcome'],
   shipments: ['status', 'customsStatus', 'customsHoldReason', 'actualDeliveryDate', 'shippedAt', 'arrivedAt', 'customsHeldAt', 'customsReleasedAt', 'exceptionAt', 'exceptionNote', 'cancelledAt', 'cancelReason'],
 };
 const COLLECTION_OF: Record<TransitionEntityType, CollectionName> = {
@@ -235,7 +235,7 @@ export function createStore(options: StoreOptions = {}): SafeStore {
     if (c === 'purchaseOrders') {
       rec.number = nextBusinessNumber('PO', t, state.purchaseOrders.map((p) => p.number));
       rec.status = 'DRAFT';
-      rec.currency = 'USD';
+      rec.currency = rec.currency ?? 'USD';
       rec.lines = ((raw.lines as Rec[] | undefined) ?? []).map((l) => ({ ...l, id: typeof l.id === 'string' && l.id ? l.id : newId(ID_PREFIX.line) }));
     }
     if (c === 'spareParts') {
@@ -244,6 +244,7 @@ export function createStore(options: StoreOptions = {}): SafeStore {
     if (c === 'repairOrders') {
       rec.number = nextBusinessNumber('RO', t, state.repairOrders.map((r) => r.number));
       rec.status = 'DRAFT';
+      rec.currency = rec.currency ?? 'USD';
       if (rec.contractedTatDays === undefined) {
         const v = state.suppliers.find((s) => s.id === rec.vendorId);
         if (v?.contractedTatDays) rec.contractedTatDays = v.contractedTatDays;
@@ -297,6 +298,8 @@ export function createStore(options: StoreOptions = {}): SafeStore {
         if (changed.length === 0) return existing as unknown as EntityOf<K>;
         const fe: FieldErrors = {};
         for (const k of changed) if (OWNED[c].includes(k)) fe[k] = 'This field changes only through workflow actions';
+        const locked = lockedUpdateFields(c, existing as { quotedCost?: number });
+        for (const k of changed) if (k in locked) fe[k] = locked[k] as string;
         const allowed = editableFields(c, String(existing.status ?? ''));
         if (allowed !== 'ALL') for (const k of changed) if (!OWNED[c].includes(k) && !allowed.includes(k)) fe[k] = 'This field is locked at the current status';
         if (Object.keys(fe).length) throw new ValidationError(fe);
@@ -359,7 +362,7 @@ export function createStore(options: StoreOptions = {}): SafeStore {
     const supplierId = c === 'purchaseOrders' ? existing.supplierId : c === 'repairOrders' ? existing.vendorId : undefined;
     const supplier = supplierId ? state.suppliers.find((s) => s.id === supplierId) : undefined;
     const res = applyTransition(kind, existing as unknown as PurchaseOrder & RepairOrder & Shipment, event, payload, today(), { ...(supplier ? { supplier } : {}), now, db: state });
-    if (!res.ok) throw new TransitionError(res.error.code, res.error.message, res.error.fieldErrors);
+    if (!res.ok) throw new TransitionError(res.error.code, res.error.message, res.error.fieldErrors, res.error.reasonCode);
     const entity = { ...res.entity, updatedAt: now } as unknown as Rec;
     const label = entityLabel(c, entity);
     const entry =

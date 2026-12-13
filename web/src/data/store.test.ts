@@ -5,6 +5,7 @@ import { BlockedError, NotFoundError, StorageError, TransitionError, ValidationE
 import { generateSeed } from './seed';
 import { loadState } from './persistence';
 import type { SupplierInput, PurchaseOrderInput, RepairOrderInput, ShipmentInput, SparePartInput } from './repository';
+import { SCHEMA_VERSION } from '../domain/types';
 
 const TODAY = '2026-11-30';
 const NOW = '2026-11-30T10:00:00.000Z';
@@ -38,7 +39,7 @@ describe('persistence', () => {
     expect(store.getNotice()).toBeNull();
     const second = createStore({ storage, today: () => TODAY, now: () => NOW });
     expect(second.getSnapshot()).toEqual(store.getSnapshot());
-    expect(JSON.parse(raw as string).schemaVersion).toBe(1);
+    expect(JSON.parse(raw as string).schemaVersion).toBe(SCHEMA_VERSION);
   });
 
   it('writes survive a reload', async () => {

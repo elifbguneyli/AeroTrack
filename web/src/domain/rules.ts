@@ -127,9 +127,12 @@ export function isQuoteRecorded(ro: Pick<RepairOrder, 'status' | 'quoteReceivedD
 export function isQuotePending(ro: Pick<RepairOrder, 'status' | 'quoteReceivedDate'>, today: IsoDate): boolean {
   return isQuoteRecorded(ro) && daysBetween(ro.quoteReceivedDate as string, today) >= QUOTE_PENDING_DAYS;
 }
-/** Quote above the estimate / NTE: UI warning only. */
+/**
+ * Quote above the estimate / NTE: UI warning only. Compared only within the RO's own currency; an estimate of 0 means
+ * "cleared" (the currency changed with the quote, schema v2) and skips the check.
+ */
 export function quoteExceedsEstimate(ro: Pick<RepairOrder, 'quotedCost' | 'estimatedCost'>): boolean {
-  return ro.quotedCost !== undefined && ro.quotedCost > ro.estimatedCost;
+  return ro.quotedCost !== undefined && ro.estimatedCost > 0 && ro.quotedCost > ro.estimatedCost;
 }
 /** BER suggestion (never automatic): quote >= percent of reference value. */
 export function isBerSuggested(quotedCost: number | undefined, referenceValue: number, percent = 70): boolean {
@@ -290,7 +293,9 @@ export function canDeletePo(po: PurchaseOrder, db: DbData): DeleteGuard {
     );
   }
   const linked = db.shipments.filter((s) => s.purchaseOrderId === po.id).map((s) => s.number);
-  return linked.length ? block(`Linked shipments must be unlinked first: ${linked.join(', ')}.`, linked) : allow();
+  if (linked.length) return block(`Linked shipments must be unlinked first: ${linked.join(', ')}.`, linked);
+  const replacedBy = db.purchaseOrders.filter((p) => p.replacesPoId === po.id).map((p) => p.number);
+  return replacedBy.length ? block(`This order is replaced by ${replacedBy.join(', ')} and is kept for the audit trail.`, replacedBy) : allow();
 }
 /** RO: only DRAFT or CANCELLED, and not while a shipment is linked (V1-BR-62). */
 export function canDeleteRo(ro: RepairOrder, db: DbData): DeleteGuard {

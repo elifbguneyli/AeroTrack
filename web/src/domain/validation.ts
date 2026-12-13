@@ -2,16 +2,21 @@
  * Per-entity validators and input normalisation. Validators never throw: they return a field-error map
  * (empty object = valid). Keys are field names; embedded rows use `lines.0.quantity` style paths.
  */
-import { isIsoDate, isIsoDateTime } from './dates';
+import { daysBetween, isIsoDate, isIsoDateTime } from './dates';
 import {
   CONDITION_NOT_STOCKABLE_MESSAGE,
   DOCUMENTS_MISSING_KEEP_QUARANTINE,
   SYN_EMAIL_MESSAGE,
   SYN_PART_NUMBER_MESSAGE,
 } from './labels';
-import { STOCKABLE_CONDITIONS, partDocumentStatus, pnKey, round2 } from './rules';
+import { FX_RATE_MAX, FX_RATE_MIN, MANUAL_REASON_MAX, convertToBase, isCurrencyCode, isQuoteCurrency, sanitizeText } from './money';
+import { STOCKABLE_CONDITIONS, partDocumentStatus, pnKey, poTotal, round2 } from './rules';
 import {
   ACTIVITY_ACTIONS,
+  BASE_CURRENCY,
+  CURRENCY_CODES,
+  FX_SOURCES,
+  SETTINGS_KEYS,
   CONDITION_CODES,
   CUSTOMS_STATUSES,
   DOCUMENT_TYPES,
@@ -33,6 +38,7 @@ import {
   type ActivityLogEntry,
   type CollectionName,
   type DbData,
+  type DbSettings,
   type IsoDate,
   type PurchaseOrder,
   type RepairOrder,
@@ -51,6 +57,11 @@ export interface ValidationContext {
   db?: Partial<DbData>;
   /** Id of the record being edited (excluded from uniqueness checks). */
   selfId?: string;
+  /**
+   * Every purchase order of the data set being loaded, accepted or not. Used only to resolve `replacesPoId` targets, so
+   * a replacement that precedes its target in a stored array is not dropped by load order.
+   */
+  allPurchaseOrders?: readonly PurchaseOrder[];
 }
 
 export const PART_NUMBER_RE = /^[A-Z0-9][A-Z0-9-]{2,39}$/;
@@ -143,6 +154,71 @@ function number_(e: Errs, v: unknown, re: RegExp, label: string, example: string
 const others = <T extends { id: string }>(list: readonly T[] | undefined, selfId: string | undefined): T[] =>
   (list ?? []).filter((r) => r.id !== selfId);
 
+const COUNTRY_RE = /^[A-Z]{2}$/;
+function currencyCode(e: Errs, key: string, v: unknown, label: string, required: boolean): void {
+  if (!present(v)) {
+    if (required) e.add(key, `${label} is required`);
+    return;
+  }
+  if (!isCurrencyCode(v)) e.add(key, `${label} must be one of ${CURRENCY_CODES.join(', ')}`);
+}
+function countryCode(e: Errs, key: string, v: unknown, label: string): void {
+  if (!present(v)) return;
+  if (!isStr(v) || !COUNTRY_RE.test(v)) e.add(key, `${label} must be a 2-letter country code, e.g. DE`);
+}
+
+// ------------------------------------------------------------ FX snapshot (schema v2, data-model s11.1)
+export const FX_KEYS = ['baseCurrency', 'quoteCurrency', 'amountOriginal', 'amountBase', 'fxRate', 'fxRateDate', 'fxSource', 'fxRetrievedAt', 'manualReason'] as const;
+
+/**
+ * Validates an FxSnapshot found on a record (on write and on load). Errors are keyed `<key>` for structural problems and
+ * `<key>.<field>` for field rules. `ownerCurrency` must equal `quoteCurrency`; `sourceAmount` (domain-computed from the
+ * owning record; undefined when the record itself is invalid) must equal `amountOriginal`. Unknown keys, including
+ * `__proto__` and `constructor`, invalidate the snapshot. Rate age is NOT checked here: old records stay valid.
+ */
+export function validateFxSnapshot(v: unknown, ownerCurrency: unknown, sourceAmount: number | undefined, key: string): FieldErrors {
+  const e = new Errs();
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) {
+    e.add(key, 'Exchange-rate snapshot must be an object');
+    return e.map;
+  }
+  const o = v as Rec;
+  const unknownKeys = Object.keys(o).filter((k) => !(FX_KEYS as readonly string[]).includes(k));
+  if (unknownKeys.length) e.add(key, 'Exchange-rate snapshot has unknown fields');
+  const f = (name: string) => `${key}.${name}`;
+  if (o.baseCurrency !== BASE_CURRENCY) e.add(f('baseCurrency'), `Base currency must be ${BASE_CURRENCY}`);
+  if (!isQuoteCurrency(o.quoteCurrency)) e.add(f('quoteCurrency'), 'Quote currency must be an allowed currency other than USD');
+  else if (o.quoteCurrency !== ownerCurrency) e.add(f('quoteCurrency'), 'Quote currency must equal the record currency');
+  const amountOk = typeof o.amountOriginal === 'number' && Number.isFinite(o.amountOriginal) && o.amountOriginal >= 0 && o.amountOriginal <= MAX_MONEY && Math.abs(round2(o.amountOriginal) - o.amountOriginal) <= 1e-9;
+  if (!amountOk) e.add(f('amountOriginal'), 'Original amount must be a number from 0 to 99,999,999.99 with at most 2 decimals');
+  else if (sourceAmount !== undefined && o.amountOriginal !== sourceAmount) e.add(f('amountOriginal'), 'Original amount must equal the record amount');
+  const rateOk = typeof o.fxRate === 'number' && Number.isFinite(o.fxRate) && o.fxRate >= FX_RATE_MIN && o.fxRate <= FX_RATE_MAX;
+  if (!rateOk) e.add(f('fxRate'), `Exchange rate must be a number between ${FX_RATE_MIN} and ${FX_RATE_MAX}`);
+  if (amountOk && rateOk) {
+    if (typeof o.amountBase !== 'number' || o.amountBase !== convertToBase(o.amountOriginal as number, o.fxRate as number)) {
+      e.add(f('amountBase'), 'Base amount must equal the rounded original amount times the rate');
+    }
+  } else if (typeof o.amountBase !== 'number' || !Number.isFinite(o.amountBase)) e.add(f('amountBase'), 'Base amount must be a number');
+  const dateOk = isIsoDate(o.fxRateDate);
+  if (!dateOk) e.add(f('fxRateDate'), 'Rate date must be a valid date (YYYY-MM-DD)');
+  const retrievedOk = isIsoDateTime(o.fxRetrievedAt);
+  if (!retrievedOk) e.add(f('fxRetrievedAt'), 'Retrieval time must be an ISO timestamp');
+  if (typeof o.fxSource !== 'string' || !(FX_SOURCES as readonly string[]).includes(o.fxSource)) e.add(f('fxSource'), 'Rate source is not a valid choice');
+  if (dateOk && retrievedOk) {
+    if (daysBetween((o.fxRetrievedAt as string).slice(0, 10), o.fxRateDate as string) > 1) e.add(f('fxRateDate'), 'Rate date cannot be after the retrieval date');
+    if (o.fxSource === 'MANUAL' && o.fxRateDate !== (o.fxRetrievedAt as string).slice(0, 10)) e.add(f('fxRateDate'), 'A manual rate is dated on the day it was entered');
+  }
+  if (o.fxSource === 'MANUAL') {
+    if (typeof o.manualReason !== 'string') e.add(f('manualReason'), 'A manual rate needs a reason');
+    else {
+      const clean = sanitizeText(o.manualReason);
+      if (clean.length < 1 || clean.length > MANUAL_REASON_MAX) e.add(f('manualReason'), `Reason must be 1-${MANUAL_REASON_MAX} characters`);
+      else if (clean !== o.manualReason) e.add(f('manualReason'), 'Reason contains unsupported characters');
+    }
+  } else if (o.manualReason !== undefined) e.add(f('manualReason'), 'A reason is only allowed with a manual rate');
+  return e.map;
+}
+
 // ------------------------------------------------------------ supplier
 export function validateSupplier(s: Partial<Supplier> | Rec, ctx: ValidationContext): FieldErrors {
   const e = new Errs();
@@ -193,7 +269,7 @@ export function validatePurchaseOrder(p: Partial<PurchaseOrder> | Rec, ctx: Vali
   date(e, 'originalPromisedDate', v.originalPromisedDate, 'Original promised date');
   const hasActual = date(e, 'actualDeliveryDate', v.actualDeliveryDate, 'Actual delivery date');
   if (hasActual) ordered(e, 'actualDeliveryDate', v.orderDate, v.actualDeliveryDate, 'Actual delivery cannot be before the order date');
-  if (v.currency !== 'USD') e.add('currency', 'Currency must be USD');
+  currencyCode(e, 'currency', v.currency, 'Currency', true);
   money(e, 'shippingCost', v.shippingCost, 'Shipping cost');
   aircraftRef(e, v.aircraftRef);
   text(e, 'notes', v.notes, { max: 2000, label: 'Notes' });
@@ -226,6 +302,30 @@ export function validatePurchaseOrder(p: Partial<PurchaseOrder> | Rec, ctx: Vali
   if (st === 'CANCELLED' && !present(v.cancelReason)) e.add('cancelReason', 'Cancel reason is required');
   const siblings = others(ctx.db?.purchaseOrders, ctx.selfId);
   if (isStr(v.number) && siblings.some((x) => x.number === v.number)) e.add('number', 'PO number already exists');
+
+  // schema v2: exchange-rate snapshot (written by submit only; absent in DRAFT and for USD orders)
+  if (v.fx !== undefined) {
+    if (st === 'DRAFT') e.add('fx', 'An exchange-rate snapshot is only recorded when the order is submitted');
+    else if (!isQuoteCurrency(v.currency)) e.add('fx', 'USD orders have no exchange-rate snapshot');
+    else {
+      const linesOk = Array.isArray(v.lines) && v.lines.length >= 1 && v.lines.length <= 50 && !Object.keys(e.map).some((k) => k.startsWith('lines') || k === 'shippingCost');
+      const source = linesOk ? poTotal(v as unknown as Pick<PurchaseOrder, 'lines' | 'shippingCost'>) : undefined;
+      for (const [k, m] of Object.entries(validateFxSnapshot(v.fx, v.currency, source, 'fx'))) e.add(k, m);
+    }
+  }
+  // schema v2: replacement link (set on create only; target is a PO of the same supplier cancelled after submit)
+  if (present(v.replacesPoId)) {
+    const pool = ctx.allPurchaseOrders ?? ctx.db?.purchaseOrders;
+    if (!isStr(v.replacesPoId)) e.add('replacesPoId', 'Replaced order reference must be text');
+    else if (pool) {
+      const target = pool.find((x) => x.id === v.replacesPoId);
+      if (v.replacesPoId === ctx.selfId || !target) e.add('replacesPoId', 'The order to replace does not exist');
+      else if (target.status !== 'CANCELLED') e.add('replacesPoId', 'Only a cancelled order can be replaced');
+      else if (!target.submittedAt) e.add('replacesPoId', 'An order cancelled while still a draft cannot be replaced; edit the draft instead');
+      else if (target.supplierId !== v.supplierId) e.add('replacesPoId', 'The replacement must use the same supplier');
+      else if (siblings.some((x) => x.replacesPoId === v.replacesPoId)) e.add('replacesPoId', 'This order has already been replaced');
+    }
+  }
   return e.map;
 }
 
@@ -355,6 +455,7 @@ export function validateRepairOrder(r: Partial<RepairOrder> | Rec, ctx: Validati
   ordered(e, 'completedDate', v.vendorReceivedDate, v.completedDate, 'Completed date cannot be before the vendor received date');
   ordered(e, 'returnedDate', v.completedDate, v.returnedDate, 'Received-back date cannot be before the completed date');
   int(e, 'contractedTatDays', v.contractedTatDays, 'Contracted TAT (days)', 1, 730);
+  currencyCode(e, 'currency', v.currency, 'Currency', true);
   money(e, 'estimatedCost', v.estimatedCost, 'Estimated cost', true);
   money(e, 'quotedCost', v.quotedCost, 'Quoted cost');
   money(e, 'finalCost', v.finalCost, 'Final cost');
@@ -388,6 +489,18 @@ export function validateRepairOrder(r: Partial<RepairOrder> | Rec, ctx: Validati
   if (v.status === 'RETURNED_AS_IS' && v.outcome !== 'RETURNED_AS_IS') e.add('outcome', 'Outcome must be Returned as-is');
   const siblings = others(ctx.db?.repairOrders, ctx.selfId);
   if (isStr(v.number) && siblings.some((x) => x.number === v.number)) e.add('number', 'RO number already exists');
+
+  // schema v2: exchange-rate snapshots (written by approve_quote / complete only; never for USD)
+  const snapshotOwner = (key: 'quotedFx' | 'finalFx', amountKey: 'quotedCost' | 'finalCost', gate: boolean, gateMessage: string) => {
+    if (v[key] === undefined) return;
+    if (!isQuoteCurrency(v.currency)) return e.add(key, 'USD repair orders have no exchange-rate snapshot');
+    if (!gate) return e.add(key, gateMessage);
+    const amount = v[amountKey];
+    const source = typeof amount === 'number' && Number.isFinite(amount) && !(amountKey in e.map) ? amount : undefined;
+    for (const [k, m] of Object.entries(validateFxSnapshot(v[key], v.currency, source, key))) e.add(k, m);
+  };
+  snapshotOwner('quotedFx', 'quotedCost', present(v.quoteApprovedDate), 'The quote exchange rate is recorded when the quote is approved');
+  snapshotOwner('finalFx', 'finalCost', v.finalCost !== undefined && v.finalCost !== null, 'The final-cost exchange rate is recorded when the repair is completed');
   return e.map;
 }
 
@@ -434,6 +547,9 @@ export function validateShipment(s: Partial<Shipment> | Rec, ctx: ValidationCont
   oneOf(e, 'incoterm', v.incoterm, INCOTERMS, 'Incoterm', false);
   text(e, 'incotermPlace', v.incotermPlace, { max: 60, label: 'Incoterm place' });
   money(e, 'declaredValue', v.declaredValue, 'Declared value');
+  currencyCode(e, 'declaredValueCurrency', v.declaredValueCurrency, 'Declared value currency', present(v.declaredValue));
+  countryCode(e, 'originCountry', v.originCountry, 'Origin country');
+  countryCode(e, 'destinationCountry', v.destinationCountry, 'Destination country');
   text(e, 'dgDeclarationRef', v.dgDeclarationRef, { max: 60, label: 'DG declaration reference' });
   text(e, 'exportClassification', v.exportClassification, { max: 60, label: 'Export classification' });
   text(e, 'screeningRef', v.screeningRef, { max: 60, label: 'Screening reference' });
@@ -495,10 +611,10 @@ const DOC_KEYS = ['id', 'type', 'reference', 'issuer', 'issueDate', 'notes'];
 const BASE = ['id', 'createdAt', 'updatedAt'];
 export const KNOWN_KEYS: Record<CollectionName, readonly string[]> = {
   suppliers: [...BASE, 'number', 'name', 'type', 'approvalStatus', 'approvalNotes', 'country', 'city', 'contactName', 'contactEmail', 'contactPhone', 'certifications', 'contractedTatDays', 'qualityRating', 'notes'],
-  purchaseOrders: [...BASE, 'number', 'supplierId', 'status', 'priority', 'orderDate', 'promisedDeliveryDate', 'originalPromisedDate', 'actualDeliveryDate', 'currency', 'lines', 'shippingCost', 'aircraftRef', 'notes', 'submittedAt', 'acknowledgedAt', 'shippedAt', 'receivedAt', 'closedAt', 'cancelledAt', 'cancelReason'],
+  purchaseOrders: [...BASE, 'number', 'supplierId', 'status', 'priority', 'orderDate', 'promisedDeliveryDate', 'originalPromisedDate', 'actualDeliveryDate', 'currency', 'lines', 'shippingCost', 'aircraftRef', 'notes', 'submittedAt', 'acknowledgedAt', 'shippedAt', 'receivedAt', 'closedAt', 'cancelledAt', 'cancelReason', 'fx', 'replacesPoId'],
   spareParts: [...BASE, 'partNumber', 'isSerialized', 'serialNumber', 'batchNumber', 'description', 'ataChapter', 'quantity', 'unitOfMeasure', 'condition', 'location', 'status', 'documents', 'unitCost', 'aircraftRef', 'notes'],
-  repairOrders: [...BASE, 'number', 'itemType', 'partNumber', 'serialNumber', 'description', 'sparePartId', 'vendorId', 'status', 'priority', 'workscope', 'removalReason', 'removalDate', 'sentDate', 'vendorReceivedDate', 'quoteReceivedDate', 'quoteApprovedDate', 'expectedCompletionDate', 'completedDate', 'returnedDate', 'closedDate', 'closeReason', 'contractedTatDays', 'estimatedCost', 'quotedCost', 'finalCost', 'outcome', 'isWarrantyClaim', 'aircraftRef', 'notes'],
-  shipments: [...BASE, 'number', 'direction', 'mode', 'reason', 'carrier', 'trackingNumber', 'origin', 'destination', 'isInternational', 'status', 'customsStatus', 'customsHoldReason', 'shipDate', 'expectedDeliveryDate', 'actualDeliveryDate', 'purchaseOrderId', 'repairOrderId', 'incoterm', 'incotermPlace', 'declaredValue', 'isDangerousGoods', 'dgDeclarationRef', 'exportClassification', 'screeningRef', 'invoiceRef', 'notes', 'shippedAt', 'arrivedAt', 'customsHeldAt', 'customsReleasedAt', 'exceptionAt', 'exceptionNote', 'cancelledAt', 'cancelReason'],
+  repairOrders: [...BASE, 'number', 'itemType', 'partNumber', 'serialNumber', 'description', 'sparePartId', 'vendorId', 'status', 'priority', 'workscope', 'removalReason', 'removalDate', 'sentDate', 'vendorReceivedDate', 'quoteReceivedDate', 'quoteApprovedDate', 'expectedCompletionDate', 'completedDate', 'returnedDate', 'closedDate', 'closeReason', 'contractedTatDays', 'currency', 'estimatedCost', 'quotedCost', 'finalCost', 'quotedFx', 'finalFx', 'outcome', 'isWarrantyClaim', 'aircraftRef', 'notes'],
+  shipments: [...BASE, 'number', 'direction', 'mode', 'reason', 'carrier', 'trackingNumber', 'origin', 'destination', 'isInternational', 'status', 'customsStatus', 'customsHoldReason', 'shipDate', 'expectedDeliveryDate', 'actualDeliveryDate', 'purchaseOrderId', 'repairOrderId', 'incoterm', 'incotermPlace', 'declaredValue', 'declaredValueCurrency', 'originCountry', 'destinationCountry', 'isDangerousGoods', 'dgDeclarationRef', 'exportClassification', 'screeningRef', 'invoiceRef', 'notes', 'shippedAt', 'arrivedAt', 'customsHeldAt', 'customsReleasedAt', 'exceptionAt', 'exceptionNote', 'cancelledAt', 'cancelReason'],
 };
 const MONEY_KEYS = new Set(['unitPrice', 'shippingCost', 'unitCost', 'estimatedCost', 'quotedCost', 'finalCost', 'declaredValue']);
 const UPPER_KEYS = new Set(['partNumber', 'trackingNumber']);
@@ -536,6 +652,23 @@ function clean(rec: Rec, rowKeys?: { lines?: readonly string[]; documents?: read
  */
 export function normalizeRecord(collection: CollectionName, raw: unknown): Rec {
   return clean(pick(raw, KNOWN_KEYS[collection]), { lines: LINE_KEYS, documents: DOC_KEYS });
+}
+/**
+ * Rebuilds `settings` from stored data (schema v2): missing or non-object -> {}, unknown keys dropped, an invalid
+ * `homeCountry` removed and counted in `dropped`. Never throws; ignores prototype keys.
+ */
+export function normalizeSettings(raw: unknown): { settings: DbSettings; dropped: number } {
+  const settings: DbSettings = {};
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return { settings, dropped: 0 };
+  let dropped = 0;
+  for (const k of SETTINGS_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(raw, k)) continue;
+    const val = (raw as Rec)[k];
+    if (val === undefined || val === null) continue;
+    if (typeof val === 'string' && COUNTRY_RE.test(val)) settings[k] = val;
+    else dropped++;
+  }
+  return { settings, dropped };
 }
 export function pickActivityEntry(raw: unknown): Rec {
   return pick(raw, ['id', 'at', 'actor', 'entity', 'entityId', 'entityLabel', 'action', 'fromStatus', 'toStatus', 'summary']);

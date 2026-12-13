@@ -10,7 +10,7 @@ import {
   type DbState,
   type IsoDate,
 } from '../domain/types';
-import { normalizeRecord, pickActivityEntry, validateActivityEntry, validateRecord } from '../domain/validation';
+import { normalizeRecord, normalizeSettings, pickActivityEntry, validateActivityEntry, validateRecord } from '../domain/validation';
 import { generateSeed } from './seed';
 
 export type NoticeKind = 'DATA_RESET' | 'RECORDS_DROPPED' | 'STORAGE_UNAVAILABLE' | 'READ_ONLY_NEWER_SCHEMA' | 'BACKUP_FAILED' | 'MIGRATION_FAILED' | 'EXTERNAL_CHANGE_IGNORED';
@@ -35,8 +35,27 @@ export interface LoadResult {
 
 export type MigrationMap = Record<number, (s: Record<string, unknown>) => Record<string, unknown>>;
 
-/** Forward-only migrations: MIGRATIONS[n] converts schema n -> n+1. Empty in v1 (current = 1). */
-export const MIGRATIONS: MigrationMap = {};
+const mapRows = (rows: unknown, f: (r: Record<string, unknown>) => Record<string, unknown>): unknown =>
+  Array.isArray(rows) ? rows.map((r) => (isObj(r) ? f(r) : r)) : rows;
+const missing = (v: unknown): boolean => v === undefined || v === null;
+
+/**
+ * Schema v1 -> v2 (data-model s11.7). Pure, total (never throws; non-object rows are passed through for validation to
+ * drop) and idempotent: PO and RO `currency ??= 'USD'`, shipment `declaredValueCurrency` = 'USD' where a declared value
+ * exists, `settings ??= {}`. No snapshots are created (all v1 money is USD) and no amount changes, so spend is identical.
+ */
+export function migrateV1ToV2(s: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...s,
+    purchaseOrders: mapRows(s.purchaseOrders, (r) => (missing(r.currency) ? { ...r, currency: 'USD' } : r)),
+    repairOrders: mapRows(s.repairOrders, (r) => (missing(r.currency) ? { ...r, currency: 'USD' } : r)),
+    shipments: mapRows(s.shipments, (r) => (!missing(r.declaredValue) && missing(r.declaredValueCurrency) ? { ...r, declaredValueCurrency: 'USD' } : r)),
+    settings: missing(s.settings) ? {} : s.settings,
+  };
+}
+
+/** Forward-only migrations: MIGRATIONS[n] converts schema n -> n+1. v2 (Assignment 2) added multi-currency and settings. */
+export const MIGRATIONS: MigrationMap = { 1: migrateV1ToV2 };
 
 /** Test seam: inject migrations and the "current" schema version without changing SCHEMA_VERSION. */
 export interface LoadOptions {
@@ -88,13 +107,15 @@ function rebuild(env: Record<string, unknown>, today: IsoDate, current: number):
   let dropped = 0;
   const accepted: DbData = { suppliers: [], purchaseOrders: [], spareParts: [], repairOrders: [], shipments: [] };
   const ids = new Set<string>();
+  // replacesPoId targets are resolved against every stored PO, so load order cannot drop a valid replacement
+  const allPurchaseOrders = (env.purchaseOrders as unknown[]).map((r) => normalizeRecord('purchaseOrders', r) as unknown as DbData['purchaseOrders'][number]);
   const order: CollectionName[] = ['suppliers', 'spareParts', 'purchaseOrders', 'repairOrders', 'shipments'];
   for (const name of order) {
     for (const rawRec of env[name] as unknown[]) {
       const rec = normalizeRecord(name, rawRec);
       const baseOk =
         typeof rec.id === 'string' && rec.id.length > 0 && rec.id.length <= 60 && !ids.has(rec.id) && isIsoDateTime(rec.createdAt) && isIsoDateTime(rec.updatedAt);
-      if (!baseOk || Object.keys(validateRecord(name, rec, { today, db: accepted, selfId: rec.id as string })).length) {
+      if (!baseOk || Object.keys(validateRecord(name, rec, { today, db: accepted, selfId: rec.id as string, allPurchaseOrders })).length) {
         dropped++;
         continue;
       }
@@ -108,10 +129,15 @@ function rebuild(env: Record<string, unknown>, today: IsoDate, current: number):
     if (Object.keys(validateActivityEntry(a)).length) dropped++;
     else activity.push(a as unknown as ActivityLogEntry);
   }
-  return { dropped, state: { schemaVersion: current, seededAt: env.seededAt as string, ...accepted, activity: activity.slice(-ACTIVITY_LIMIT) } };
+  const { settings, dropped: droppedSettings } = normalizeSettings(env.settings);
+  return {
+    dropped: dropped + droppedSettings,
+    state: { schemaVersion: current, seededAt: env.seededAt as string, settings, ...accepted, activity: activity.slice(-ACTIVITY_LIMIT) },
+  };
 }
 
-const hasEnvelopeShape = (p: Record<string, unknown>): boolean =>
+/** `settings` is deliberately not required: v1 files and hand-edited v2 files without it stay importable (data-model s11.6). */
+export const hasEnvelopeShape = (p: Record<string, unknown>): boolean =>
   isIsoDateTime(p.seededAt) && Array.isArray(p.activity) && COLLECTION_NAMES.every((c) => Array.isArray(p[c]));
 
 export function loadState(raw: string | null, today: IsoDate, options: LoadOptions = {}): LoadResult {
@@ -131,7 +157,7 @@ export function loadState(raw: string | null, today: IsoDate, options: LoadOptio
     // Forward guard (OD-7): newer data is never reset or rewritten. Show what this build can read, view only.
     const view = hasEnvelopeShape(parsed)
       ? rebuild(parsed, today, storedVersion).state
-      : { schemaVersion: storedVersion, seededAt: '1970-01-01T00:00:00.000Z', suppliers: [], purchaseOrders: [], spareParts: [], repairOrders: [], shipments: [], activity: [] };
+      : { schemaVersion: storedVersion, seededAt: '1970-01-01T00:00:00.000Z', settings: {}, suppliers: [], purchaseOrders: [], spareParts: [], repairOrders: [], shipments: [], activity: [] };
     return { state: view, notice: readOnlyNotice(storedVersion, current), needsSave: false, readOnly: true };
   }
   if (!hasEnvelopeShape(parsed)) return reset(raw, today, current);

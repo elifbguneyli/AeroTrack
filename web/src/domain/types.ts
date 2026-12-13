@@ -8,6 +8,34 @@
 export type IsoDate = string; // 'YYYY-MM-DD'
 export type IsoDateTime = string; // 'YYYY-MM-DDTHH:mm:ss.sssZ'
 
+// ---------------------------------------------------------------- currency and FX (schema v2, ADR-0011, data-model s11)
+/** Base currency of every USD-normalised figure. A constant in v2 (FR-X-05 configurable base stays deferred). */
+export const BASE_CURRENCY = 'USD' as const;
+/** Two-decimal currencies only. ECB coverage per code is [NEEDS VERIFICATION]; a code without a rate follows the missing-rate policy. */
+export const CURRENCY_CODES = ['USD', 'EUR', 'GBP', 'CHF', 'CAD', 'SGD', 'TRY'] as const;
+export type CurrencyCode = (typeof CURRENCY_CODES)[number];
+/** ISO 3166-1 alpha-2 (`^[A-Z]{2}$`); no list check (the holiday provider decides what it supports). */
+export type CountryCode = string;
+export const FX_SOURCES = ['FRANKFURTER_V2_ECB', 'MANUAL'] as const;
+export type FxSource = (typeof FX_SOURCES)[number];
+
+/**
+ * Rate snapshot written once by a commitment transition, immutable afterwards, never re-converted (data-model s11.1).
+ * `fxRate` is USD per 1 `quoteCurrency` exactly as served (never inverted or rounded).
+ */
+export interface FxSnapshot {
+  baseCurrency: typeof BASE_CURRENCY;
+  quoteCurrency: Exclude<CurrencyCode, 'USD'>;
+  amountOriginal: number;
+  amountBase: number;
+  fxRate: number;
+  fxRateDate: IsoDate;
+  fxSource: FxSource;
+  fxRetrievedAt: IsoDateTime;
+  /** Required if and only if `fxSource` is MANUAL. */
+  manualReason?: string;
+}
+
 export interface BaseRecord {
   id: string;
   createdAt: IsoDateTime;
@@ -166,7 +194,8 @@ export interface PurchaseOrder extends BaseRecord {
   /** Promise at submit time; never changes afterwards. OTD uses this (review decision). */
   originalPromisedDate?: IsoDate;
   actualDeliveryDate?: IsoDate;
-  currency: 'USD';
+  /** Currency of line prices and shipping. Editable in DRAFT only (schema v2). */
+  currency: CurrencyCode;
   lines: PurchaseOrderLine[];
   shippingCost?: number;
   aircraftRef?: string;
@@ -179,6 +208,10 @@ export interface PurchaseOrder extends BaseRecord {
   closedAt?: IsoDateTime;
   cancelledAt?: IsoDateTime;
   cancelReason?: string;
+  /** Written by `submit` when currency is not USD; immutable; kept on CANCELLED (audit). */
+  fx?: FxSnapshot;
+  /** Set on create only: the CANCELLED (after submit) PO of the same supplier that this order replaces. */
+  replacesPoId?: string;
 }
 
 export interface PartDocument {
@@ -231,9 +264,16 @@ export interface RepairOrder extends BaseRecord {
   closedDate?: IsoDate; // BER / scrapped / cancelled
   closeReason?: string;
   contractedTatDays?: number;
+  /** Currency of estimatedCost, quotedCost and finalCost. Locked once a quote is recorded (schema v2). */
+  currency: CurrencyCode;
+  /** In `currency`. 0 means "cleared": the currency changed with the quote, so the NTE comparison is skipped. */
   estimatedCost: number;
   quotedCost?: number;
   finalCost?: number;
+  /** Written by `approve_quote` when currency is not USD. */
+  quotedFx?: FxSnapshot;
+  /** Written by `complete` when currency is not USD and finalCost > 0. */
+  finalFx?: FxSnapshot;
   outcome?: RepairOutcome;
   isWarrantyClaim?: boolean; // commercial basis, not a work outcome
   aircraftRef?: string;
@@ -261,6 +301,11 @@ export interface Shipment extends BaseRecord {
   incoterm?: Incoterm;
   incotermPlace?: string;
   declaredValue?: number;
+  /** Required when declaredValue is present. No rate snapshot: customs valuation is not determined here [NEEDS PROFESSIONAL VERIFICATION]. */
+  declaredValueCurrency?: CurrencyCode;
+  /** Holiday inputs only (advisory); not checked against isInternational. */
+  originCountry?: CountryCode;
+  destinationCountry?: CountryCode;
   isDangerousGoods: boolean; // user-entered flag only
   dgDeclarationRef?: string;
   exportClassification?: string; // user-entered, informational [NEEDS PROFESSIONAL VERIFICATION]
@@ -326,11 +371,19 @@ export const COLLECTION_ENTITY_TYPE: Record<CollectionName, EntityType> = {
   shipments: 'SHIPMENT',
 };
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
+
+/** Top-level settings object (not a collection); travels with export/import. */
+export interface DbSettings {
+  /** Receiving-side country for holiday context (ISO 3166-1 alpha-2). */
+  homeCountry?: CountryCode;
+}
+export const SETTINGS_KEYS = ['homeCountry'] as const;
 
 export interface DbState {
   schemaVersion: number;
   seededAt: IsoDateTime;
+  settings: DbSettings;
   suppliers: Supplier[];
   purchaseOrders: PurchaseOrder[];
   spareParts: SparePart[];

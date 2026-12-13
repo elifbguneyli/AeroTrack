@@ -59,7 +59,8 @@ describe('purchase order validation', () => {
     expect(validatePurchaseOrder(po({ priority: undefined as never }), ctx)).toHaveProperty('priority');
     expect(validatePurchaseOrder(po({ aircraftRef: 'N12345' }), ctx)).toHaveProperty('aircraftRef');
     expect(validatePurchaseOrder(po({ aircraftRef: 'XX-SYN07' }), ctx)).toEqual({});
-    expect(validatePurchaseOrder(po({ currency: 'EUR' as never }), ctx)).toHaveProperty('currency');
+    expect(validatePurchaseOrder(po({ currency: 'JPY' as never }), ctx)).toHaveProperty('currency');
+    expect(validatePurchaseOrder(po({ currency: 'usd' as never }), ctx)).toHaveProperty('currency'); // no upper-casing coercion
   });
 });
 
