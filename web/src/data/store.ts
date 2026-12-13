@@ -16,6 +16,7 @@ import {
   ACTIVITY_LIMIT,
   COLLECTION_ENTITY_TYPE,
   DEMO_ACTOR,
+  SCHEMA_VERSION,
   type Alert,
   type CollectionName,
   type DbState,
@@ -31,7 +32,8 @@ import { normalizeRecord, validateRecord, type FieldErrors } from '../domain/val
 import { applyTransition, type TransitionEntityType, type TransitionPayload } from '../domain/workflows';
 import { editableFields } from '../domain/workflows';
 import { BlockedError, NotFoundError, StorageError, TransitionError, ValidationError } from './errors';
-import { loadState, type StoreNotice } from './persistence';
+import { BackupFailedError, buildEnvelope, parseBackupText, ReadOnlyError, writeVersionedBackup, type BackupEnvelope, type ImportResult, type StoreSafetyApi } from './backup';
+import { loadState, peekSchemaVersion, readOnlyNotice, type MigrationMap, type StoreNotice } from './persistence';
 import { generateSeed } from './seed';
 import { resolveStorage, STORAGE_KEYS, type KeyValueStorage } from './storage';
 import type { InputOf, Repository, Store, TransitionOutcome } from './repository';
@@ -44,7 +46,14 @@ export interface StoreOptions {
   now?: () => IsoDateTime;
   /** Listen to `storage` events from other tabs (default false). */
   listenToStorageEvents?: boolean;
+  /** Test seam: replace MIGRATIONS (e.g. a fake v1 -> v2) without changing SCHEMA_VERSION. */
+  migrations?: MigrationMap;
+  /** Test seam: the schema version this "build" understands (default SCHEMA_VERSION). */
+  currentSchemaVersion?: number;
 }
+
+/** The store plus the data-safety API (read-only state, validated backup export/import). */
+export type SafeStore = Store & StoreSafetyApi;
 
 type Rec = Record<string, unknown>;
 
@@ -71,18 +80,48 @@ export function entityLabel(collection: CollectionName, e: Rec): string {
   return String(e.number);
 }
 
-export function createStore(options: StoreOptions = {}): Store {
+export function createStore(options: StoreOptions = {}): SafeStore {
   const resolved = options.storage ? { storage: options.storage, persistent: true } : resolveStorage();
   const storage = resolved.storage;
   const today = options.today ?? (() => localToday());
   const nowFn = options.now ?? (() => new Date().toISOString());
   const listeners = new Set<() => void>();
+  const currentVersion = options.currentSchemaVersion ?? SCHEMA_VERSION;
+  const loadOpts = { currentVersion, ...(options.migrations ? { migrations: options.migrations } : {}) };
+  let readOnly = false;
+  /** Backups still owed for data loaded this session (each returns true once written). No backup -> no write (OD-7). */
+  let owedBackups: Array<() => boolean> = [];
 
   let state: DbState;
   let notice: StoreNotice | null = null;
   let alertCache: { state: DbState; today: IsoDate; alerts: Alert[] } | null = null;
 
+  const assertWritable = (): void => {
+    if (readOnly) throw new ReadOnlyError();
+  };
+  const enterReadOnly = (storedVersion: number | null): void => {
+    readOnly = true;
+    notice = readOnlyNotice(storedVersion, currentVersion);
+    notify();
+  };
+  /** Compare-and-set: re-read the stored schemaVersion; if another tab/build wrote a newer one, abort and go read-only. */
   const writeRaw = (value: string): void => {
+    assertWritable();
+    let stored: string | null = null;
+    try {
+      stored = storage.getItem(STORAGE_KEYS.db);
+    } catch {
+      /* unreadable storage: the write below reports StorageError */
+    }
+    const storedVersion = peekSchemaVersion(stored);
+    if (storedVersion !== null && storedVersion > currentVersion) {
+      enterReadOnly(storedVersion);
+      throw new ReadOnlyError();
+    }
+    if (owedBackups.length) {
+      owedBackups = owedBackups.filter((write) => !write());
+      if (owedBackups.length) throw new BackupFailedError('Stored data still could not be backed up, so nothing was saved. Export a backup now, free browser storage, then retry.');
+    }
     try {
       storage.setItem(STORAGE_KEYS.db, value);
     } catch {
@@ -92,16 +131,40 @@ export function createStore(options: StoreOptions = {}): Store {
   const notify = () => listeners.forEach((l) => l());
 
   const initialLoad = (raw: string | null) => {
-    const res = loadState(raw, today());
+    const res = loadState(raw, today(), loadOpts);
     state = res.state;
     notice = res.notice;
-    if (res.backupRaw !== undefined) {
-      try {
-        storage.setItem(STORAGE_KEYS.backup, res.backupRaw);
-      } catch {
-        /* backup is best effort */
-      }
+    if (res.readOnly) {
+      readOnly = true; // forward guard: no backup, no write, raw value stays byte-identical
+      return;
     }
+    const owed: Array<() => boolean> = [];
+    if (res.backupRaw !== undefined) {
+      const rawCopy = res.backupRaw;
+      owed.push(() => {
+        try {
+          storage.setItem(STORAGE_KEYS.backup, rawCopy);
+          return true;
+        } catch {
+          return false;
+        }
+      });
+    }
+    if (res.migratedFrom !== undefined && raw !== null) {
+      const from = res.migratedFrom;
+      owed.push(() => writeVersionedBackup(storage, from, raw, nowFn()) !== null);
+    }
+    owedBackups = owed.filter((write) => !write());
+    if (owedBackups.length && res.needsSave) {
+      // Never overwrite stored data we could not back up. The backup is retried before every later write, which stays
+      // blocked (StorageError) until it succeeds, so the original value is never lost without a copy.
+      notice = {
+        kind: 'BACKUP_FAILED',
+        message: 'Stored data could not be backed up, so it was left unchanged and changes cannot be saved yet. Export a backup now, then free browser storage and reload.',
+      };
+      return;
+    }
+    owedBackups = [];
     if (res.needsSave) {
       try {
         storage.setItem(STORAGE_KEYS.db, JSON.stringify(state));
@@ -199,6 +262,7 @@ export function createStore(options: StoreOptions = {}): Store {
       list: () => list(c),
       get: (id) => list(c).find((r) => r.id === id),
       async create(input: InputOf<K>) {
+        assertWritable();
         const now = nowFn();
         const rec = build(c, input as unknown as Rec, now);
         const errors = validateRecord(c, rec, { today: today(), db: state, selfId: rec.id as string });
@@ -213,6 +277,7 @@ export function createStore(options: StoreOptions = {}): Store {
         return rec as unknown as EntityOf<K>;
       },
       async update(id: string, patch: Partial<InputOf<K>>) {
+        assertWritable();
         const existing = find(c, id);
         if (!existing) throw new NotFoundError('Record');
         const now = nowFn();
@@ -261,6 +326,7 @@ export function createStore(options: StoreOptions = {}): Store {
         return canDeleteShipment();
       },
       async remove(id: string) {
+        assertWritable();
         const e = find(c, id);
         if (!e) throw new NotFoundError('Record');
         const guard = this.canRemove(id);
@@ -285,6 +351,7 @@ export function createStore(options: StoreOptions = {}): Store {
   }
 
   async function transition(kind: TransitionEntityType, id: string, event: string, payload: TransitionPayload = {}): Promise<TransitionOutcome<CollectionName>> {
+    assertWritable();
     const c = COLLECTION_OF[kind];
     const existing = find(c, id);
     if (!existing) throw new NotFoundError('Record');
@@ -305,14 +372,44 @@ export function createStore(options: StoreOptions = {}): Store {
 
   const onStorage = (e: StorageEvent) => {
     if (e.key !== STORAGE_KEYS.db) return;
-    const res = loadState(e.newValue, today());
+    const storedVersion = peekSchemaVersion(e.newValue);
+    if (storedVersion !== null && storedVersion > currentVersion) {
+      // Another tab (newer build) migrated the data: keep our snapshot, stop writing, never reset (OD-7).
+      enterReadOnly(storedVersion);
+      return;
+    }
+    // Another tab removed the key (newValue null) or left unreadable data: this tab keeps its own snapshot and writes
+    // nothing. Its next save restores the key from memory. A copy of unreadable data goes to the legacy backup key.
+    const res = e.newValue === null ? null : loadState(e.newValue, today(), loadOpts);
+    if (res === null || res.notice?.kind === 'DATA_RESET') {
+      if (res?.backupRaw !== undefined) {
+        try {
+          storage.setItem(STORAGE_KEYS.backup, res.backupRaw);
+        } catch {
+          /* best effort */
+        }
+      }
+      if (!readOnly) {
+        notice = { kind: 'EXTERNAL_CHANGE_IGNORED', message: 'Another tab removed or damaged the stored data. This tab keeps its current data and your next change saves it again.' };
+        notify();
+      }
+      return;
+    }
+    if (res.backupRaw !== undefined) {
+      try {
+        storage.setItem(STORAGE_KEYS.backup, res.backupRaw);
+      } catch {
+        /* best effort */
+      }
+    }
+    readOnly = res.readOnly === true; // readable again (rollback/restore elsewhere) lifts it; a failed migration sets it
     state = res.state;
     notice = res.notice;
     notify();
   };
   if (options.listenToStorageEvents && typeof window !== 'undefined') window.addEventListener('storage', onStorage);
 
-  const store: Store = {
+  const store: SafeStore = {
     suppliers: repo('suppliers'),
     purchaseOrders: repo('purchaseOrders'),
     spareParts: repo('spareParts'),
@@ -338,13 +435,80 @@ export function createStore(options: StoreOptions = {}): Store {
     },
     transition: transition as Store['transition'],
     async resetDemoData() {
-      const fresh = generateSeed(today(), nowFn());
+      assertWritable();
+      // Reset replaces the user's records, so they are backed up first (pre-reset pool); no backup -> no reset.
+      let rawNow: string | null = null;
+      try {
+        rawNow = storage.getItem(STORAGE_KEYS.db);
+      } catch {
+        rawNow = null;
+      }
+      if (rawNow !== null && writeVersionedBackup(storage, peekSchemaVersion(rawNow) ?? state.schemaVersion, rawNow, nowFn(), 'safety') === null) throw new BackupFailedError();
+      const fresh = { ...generateSeed(today(), nowFn()), schemaVersion: currentVersion };
       writeRaw(JSON.stringify(fresh));
       state = fresh;
       notice = null;
       notify();
     },
     exportJson: () => JSON.stringify({ notice: 'Educational prototype - synthetic data', exportedAt: nowFn(), ...state }, null, 2),
+    isReadOnly: () => readOnly,
+    exportBackup(): BackupEnvelope {
+      if (readOnly) {
+        // Newer-schema data: export what is stored, untouched, so it can be restored by a newer build.
+        try {
+          const rawStored = storage.getItem(STORAGE_KEYS.db);
+          const v = peekSchemaVersion(rawStored);
+          if (rawStored !== null && v !== null) return buildEnvelope(JSON.parse(rawStored), v, nowFn());
+        } catch {
+          /* fall through to the in-memory view */
+        }
+      }
+      return buildEnvelope(state, state.schemaVersion, nowFn());
+    },
+    async importBackup(text: string): Promise<ImportResult> {
+      try {
+        if (readOnly) return { ok: false, code: 'READ_ONLY', message: new ReadOnlyError().message };
+        const parsed = parseBackupText(text, today(), loadOpts);
+        if (!parsed.ok) return parsed;
+        // Back up what is stored right now before replacing it (versioned, at most 3 kept).
+        let rawNow: string | null = null;
+        try {
+          rawNow = storage.getItem(STORAGE_KEYS.db);
+        } catch {
+          rawNow = null;
+        }
+        const storedVersion = peekSchemaVersion(rawNow);
+        if (storedVersion !== null && storedVersion > currentVersion) {
+          enterReadOnly(storedVersion);
+          return { ok: false, code: 'READ_ONLY', message: new ReadOnlyError().message };
+        }
+        let safetyBackupKey: string | null = null;
+        if (rawNow !== null) {
+          safetyBackupKey = writeVersionedBackup(storage, storedVersion ?? state.schemaVersion, rawNow, nowFn(), 'safety');
+          if (safetyBackupKey === null) return { ok: false, code: 'BACKUP_FAILED', message: 'The current data could not be backed up, so nothing was imported. Free browser storage and retry.' };
+        }
+        try {
+          writeRaw(JSON.stringify(parsed.state)); // single setItem: replaced entirely or not at all
+        } catch (e) {
+          if (e instanceof ReadOnlyError) return { ok: false, code: 'READ_ONLY', message: e.message };
+          return { ok: false, code: 'STORAGE_FAILED', message: 'The imported data could not be saved to browser storage. Nothing was changed.' };
+        }
+        state = parsed.state;
+        notice = null;
+        notify();
+        return {
+          ok: true,
+          droppedCount: parsed.droppedCount,
+          counts: parsed.counts,
+          fromSchemaVersion: parsed.fromSchemaVersion,
+          migrated: parsed.migrated,
+          legacyFormat: parsed.legacyFormat,
+          safetyBackupKey,
+        };
+      } catch {
+        return { ok: false, code: 'STORAGE_FAILED', message: 'The backup could not be imported. Nothing was changed.' };
+      }
+    },
     dispose() {
       if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
     },
@@ -352,9 +516,9 @@ export function createStore(options: StoreOptions = {}): Store {
   return store;
 }
 
-let defaultStore: Store | null = null;
+let defaultStore: SafeStore | null = null;
 /** Lazily created app-wide store (localStorage, local date). */
-export function getDefaultStore(): Store {
+export function getDefaultStore(): SafeStore {
   if (!defaultStore) defaultStore = createStore({ listenToStorageEvents: true });
   return defaultStore;
 }

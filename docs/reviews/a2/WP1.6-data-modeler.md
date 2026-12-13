@@ -44,3 +44,10 @@ Inputs: plan WP1.6 brief (`docs/plans/2026-12-13-a2-implementation.md`), owner b
 
 ## Guardrails
 Fixtures are synthetic (`example.com`, "(fictional)" names); nothing stores secrets. There is no airworthiness wording. The notice texts are neutral.
+
+## Recheck (2026-12-13)
+**Verdict: ACCEPT.** Scope: required changes 1 and 2 plus backup-pool segregation only. `npx vitest run src/data` → 3 files, 88 tests pass.
+- **RC1 fixed.** `store.ts` keeps `owedBackups` for the session and retries them inside `writeRaw` (so `commit`, `resetDemoData` and `importBackup` are all covered). If a retry fails, it throws `BackupFailedError` (a `StorageError`) and does not touch the primary. The BACKUP_FAILED notice now says "Export a backup now". Tests: P1 (migration; primary stays byte-identical v1 through two rejected writes, then one versioned backup holding the original bytes) and P1b (corrupt-load legacy backup).
+- **RC2 fixed.** `persistence.ts` `loadState` maps a missing step, a throwing step and an invalid post-migration shape to `readOnly`, `MIGRATION_FAILED`, `needsSave: false`, raw untouched, with the un-migrated rebuild as the view. Truly corrupt input still backs up, then resets. Test P2 (3 variants) also asserts that no legacy backup is written and that `create` rejects with `ReadOnlyError`.
+- **Pools segregated.** Migration backups use `aerotrack:db:backup:v…` and safety (pre-import/pre-reset) backups use `aerotrack:db:backup:pre:v…`. Each pool has its own index, and the prefixes cannot collide. A safety write only evicts from its own pool. Under quota a migration write evicts safety backups first. Tests: P3 (4 imports keep the pre-migration copy) and the quota-order test.
+- Non-blocking note: under sustained quota pressure, a new migration backup can still evict an *older* migration backup once the safety pool is empty. This is acceptable (newest pre-migration copy wins).

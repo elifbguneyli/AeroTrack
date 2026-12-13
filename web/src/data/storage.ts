@@ -1,9 +1,19 @@
 /** Storage keys and a safe localStorage wrapper with an in-memory fallback. */
 export const STORAGE_KEYS = {
   db: 'aerotrack:db',
+  /** Single raw copy kept when stored data is corrupt or records are dropped (legacy v1 key). */
   backup: 'aerotrack:db:backup',
+  /** JSON array of versioned pre-migration / pre-import backup keys, oldest first (OD-7). */
+  backupIndex: 'aerotrack:db:backup:index',
+  /** Same for the separate pre-import / pre-reset pool, so those can never evict a pre-migration backup. */
+  safetyBackupIndex: 'aerotrack:db:backup:pre:index',
   theme: 'aerotrack:theme',
 } as const;
+
+/** Versioned backup keys are `aerotrack:db:backup:v<fromSchema>:<iso timestamp>`. */
+export const BACKUP_KEY_PREFIX = 'aerotrack:db:backup:v';
+/** Pre-import / pre-reset backups: `aerotrack:db:backup:pre:v<fromSchema>:<iso timestamp>`. */
+export const SAFETY_KEY_PREFIX = 'aerotrack:db:backup:pre:v';
 
 export interface KeyValueStorage {
   getItem(key: string): string | null;

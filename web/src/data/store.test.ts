@@ -52,7 +52,6 @@ describe('persistence', () => {
     ['invalid JSON', '{not json'],
     ['non-object', '[1,2]'],
     ['missing schemaVersion', JSON.stringify({ suppliers: [] })],
-    ['future schemaVersion', JSON.stringify({ ...generateSeed(TODAY), schemaVersion: 99 })],
     ['missing collection', JSON.stringify({ ...generateSeed(TODAY), shipments: undefined })],
   ])('corruption (%s): backs up raw, reseeds, sets notice', (_n, raw) => {
     const storage = createMemoryStorage({ [STORAGE_KEYS.db]: raw });
