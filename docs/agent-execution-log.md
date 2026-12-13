@@ -148,3 +148,23 @@ Source: git history and `docs/reviews/a2/`. Parallel waves are inferred from the
 Reviews: Zara (security, WP1.2 to WP4, client and server), Rafael (WP1.6, WP1.10, WP5), Harald domain reviews under `docs/reviews/domain`, Wren and Sable design reviews under `docs/reviews/design`.
 Not done by agents: Supabase, Google, GitHub and Netlify live set-up, real-device install, Gemma real run. These are owner phases P-A to P-C.
 No commits, merges or deploy changes were made by the WP5 run.
+
+## Assignment 2 — owner set-up, Step 15 and live verification (2026-12-13, production `d9fd4b1`)
+
+Source: GitHub pull requests and the owner's live checks. Full results and limitations: `docs/test-report.md`, section "Assignment 2 live verification (2026-12-13)".
+
+| Step | Performed by | Result |
+|---|---|---|
+| Owner set-up: Supabase project, migrations 0001 and 0002, RLS test, Google OAuth, Netlify variables, fine-grained GitHub token (Contents and Pull requests read/write, Metadata read), `protect-main` ruleset (`build` and `path-policy` required), pipeline kill switch on | Owner, guided step by step by the Orchestrator session | Done. Explicit grants added to the migrations (`ade6207`) because automatic API grants were off |
+| [PR #1](https://github.com/elifbguneyli/AeroTrack/pull/1): Assignment 2 into `main` | Agent team; merged with owner approval | Merged `d5d183b`; first production deploy |
+| [PR #2](https://github.com/elifbguneyli/AeroTrack/pull/2): clearer proposal prompt | Orchestrator session | Merged `f01e34c`; not enough for Gemma |
+| [PR #3](https://github.com/elifbguneyli/AeroTrack/pull/3): release-note mode (Gemma writes `{date, text}`, code builds the edit) | Orchestrator session | Merged `b25ab14`; Gemma produced a valid diff |
+| [PR #4](https://github.com/elifbguneyli/AeroTrack/pull/4): first console-created PR | Gemma via the live Agent Console | `build` failed (tests read the live content file); closed, not merged |
+| [PR #5](https://github.com/elifbguneyli/AeroTrack/pull/5): tests use fixed fixtures | Orchestrator session | Merged `76b9af1` |
+| [PR #6](https://github.com/elifbguneyli/AeroTrack/pull/6): **Step 15 live change** | Gemma via the live Agent Console; owner approved with MFA and merged | `build` and `path-policy` passed on the exact head; merged `d9fd4b1`; Netlify redeployed; release note visible on How It Works |
+
+Live verification (owner): PASS for Frankfurter (PO-26-0319, EUR 1,100 to USD 1,190.20 at 1.082), email and Google sign-in, sign-out, super_admin with MFA, viewer authorization, desktop PWA install and offline, Assignment 1 site, Step 15. PARTIAL for password reset.
+
+Known limitations: L-1 password reset fails for MFA accounts (likely `insufficient_aal`, code not yet confirmed); L-2 viewer reset not completed (HTTP 429 email rate limit); L-3 Propose panel resets on the first MFA step-up or token refresh and cannot resume a proposal; L-4 PR #4 proposal record still `PR_OPEN`; L-5 Netlify Free plan cannot restrict the secret key's scope (mitigated); L-6 real phone install and axe scan not tested.
+
+No application code was changed by this documentation entry.
