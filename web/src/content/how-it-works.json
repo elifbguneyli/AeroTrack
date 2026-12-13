@@ -16,6 +16,7 @@
     }
   ],
   "releaseNotes": [
-    { "date": "2026-12-13", "text": "Added the How it works page." }
+    { "date": "2026-12-13", "text": "Added the How it works page." },
+    { "date": "2026-12-13", "text": "Agent Console can now propose reviewed changes." }
   ]
 }
