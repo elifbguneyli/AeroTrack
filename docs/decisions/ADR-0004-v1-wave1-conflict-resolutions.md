@@ -1,6 +1,8 @@
 # ADR-0004: Wave-1 conflict resolutions for v1
 
 Status: Accepted · Date: 2026-11-30 · Deciders: Maya (orchestrator), per the task-orchestration decision hierarchy
+Status note (2026-12-13): D3 superseded in part by [ADR-0011](ADR-0011-external-data-and-multi-currency.md) (spend value
+becomes USD-normalised through stored FX snapshots; the D3 status set is unchanged). The decision text below is not changed.
 
 ## Context
 Wave 1 (T1 PM, T2 BA, T5 UX, with T3 Architect and T4 Data Modeler running in parallel) produced overlapping
