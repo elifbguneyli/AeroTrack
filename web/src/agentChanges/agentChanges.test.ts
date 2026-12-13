@@ -70,3 +70,19 @@ describe('useDeployStatus', () => {
     await waitFor(() => expect(result.current.state).toBe('timeout'));
   });
 });
+
+describe('release-note mode', () => {
+  it('builds a proposal from the model note that passes the shared validator against the real file', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { validateProposal } = await import('../../shared/agentPolicy.mjs');
+    const { releaseNoteProposal, RELEASE_NOTES_PATH, buildReleaseNotePrompt } = await import('./proposalPrompt');
+    const base = readFileSync('src/content/how-it-works.json', 'utf8');
+    const raw = releaseNoteProposal('```json\n{"date": "2026-12-13", "text": "Synthetic test note."}\n```', base);
+    const v = validateProposal(raw, (p: string) => (p === RELEASE_NOTES_PATH ? base : null));
+    expect(v.ok).toBe(true);
+    if (v.ok) expect(JSON.parse(v.results[0]!.text).releaseNotes.at(-1)).toEqual({ date: '2026-12-13', text: 'Synthetic test note.' });
+    expect(() => releaseNoteProposal('  ', base)).toThrow(/JSON/);
+    expect(() => releaseNoteProposal('{"date": "today", "text": "x"}', base)).toThrow(/date/);
+    expect(() => buildReleaseNotePrompt(' ')).toThrow(ProposalPromptError);
+  });
+});

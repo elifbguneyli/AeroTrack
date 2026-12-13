@@ -16,7 +16,7 @@ import {
   type BaseFile, type PrInfo, type ProposalStatus, type SubmitResult,
 } from './api';
 import { diffLines, diffStats, formatRow, withContext } from './diff';
-import { buildProposalPrompt } from './proposalPrompt';
+import { buildProposalPrompt, buildReleaseNotePrompt, releaseNoteProposal, RELEASE_NOTES_PATH } from './proposalPrompt';
 import { deployMessage, useDeployStatus } from './useDeployStatus';
 
 export const DEFAULT_TARGET = 'web/src/content/how-it-works.json';
@@ -149,10 +149,12 @@ function ProposalFlow({ busy, setBusy }: PanelProps) {
     const base = flow.base;
     if (!base) return;
     requireProposalEngine(ai.status, ai.integrity); // throws for Qwen, unverified or mismatched Gemma
-    const messages = buildProposalPrompt({ request, path: base.path, baseSha: base.baseSha, baseText: base.text });
+    const noteMode = base.path === RELEASE_NOTES_PATH;
+    const messages = noteMode ? buildReleaseNotePrompt(request) : buildProposalPrompt({ request, path: base.path, baseSha: base.baseSha, baseText: base.text });
     setBusy(true);
     try {
-      const raw = await ai.generate(messages, { maxTokens: 1024, temperature: 0 });
+      const out = await ai.generate(messages, { maxTokens: noteMode ? 256 : 1024, temperature: 0 });
+      const raw = noteMode ? releaseNoteProposal(out, base.text) : out;
       const v = validateProposal(raw, (p) => (p === base.path ? base.text : null));
       const local: LocalCheck = v.ok ? { ok: true, proposal: v.proposal, results: v.results } : { ok: false, code: v.code, reason: v.reason };
       setFlow({ ...EMPTY, base, raw, local });
@@ -261,10 +263,11 @@ function ProposalFlow({ busy, setBusy }: PanelProps) {
               <span className="field-label">Describe the change</span>
               <textarea className="input" rows={3} value={request} onChange={(e) => setRequest(e.target.value)} placeholder="For example: add a release note dated today that says the agent pipeline demo ran." />
             </label>
+            {flow.base.path === RELEASE_NOTES_PATH && <p className="field-hint">Gemma writes the release note; the app builds the edit from the current file. Validation, review and approval are unchanged.</p>}
             {btn(pending === 'generate' ? 'Generating…' : flow.raw ? 'Generate again' : 'Generate proposal', generate, engineBlocker !== null || !request.trim() || flow.submitted !== null, true)}
             {flow.raw !== null && (
               <details>
-                <summary>Model output (raw text)</summary>
+                <summary>Proposal (raw text)</summary>
                 <pre className="raw-output">{flow.raw}</pre>
               </details>
             )}
