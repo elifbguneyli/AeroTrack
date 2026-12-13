@@ -12,8 +12,8 @@ import type {
 } from '../../domain/types';
 
 /** Money is always shown with its currency code (UI conventions). */
-export function fmtMoney(n: number | undefined): string {
-  return n === undefined ? '—' : `USD ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export function fmtMoney(n: number | undefined, currency = 'USD'): string {
+  return n === undefined ? '—' : `${currency} ${n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 export const fmtDate = (d: string | undefined): string => d ?? '—';
 
