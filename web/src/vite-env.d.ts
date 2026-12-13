@@ -7,3 +7,6 @@ interface ImportMetaEnv {
 
 /** Build-time commit (40 hex or "local"); same value that is written to dist/version.json. */
 declare const __APP_COMMIT__: string;
+
+/** Build flag: register the service worker on any host (PWA_REGISTER=1). Default false. */
+declare const __PWA_REGISTER__: boolean;

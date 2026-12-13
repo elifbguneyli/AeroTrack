@@ -67,3 +67,15 @@
 .resources-intro { margin-bottom: var(--space-5); max-width: 80ch; }
 
 @media (max-width: 599px) { .disclaimer-banner { font-size: 12px; padding: 4px 8px; } }
+
+/* PWA: update prompt and safe-area insets (notch / home indicator in standalone mode) */
+.update-prompt { position: fixed; left: var(--space-3); right: var(--space-3); bottom: calc(var(--space-3) + env(safe-area-inset-bottom, 0px)); z-index: 500; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding: var(--space-3) var(--space-4); background: var(--surface); color: var(--text); border: 1px solid var(--border-strong); border-radius: var(--radius-md); box-shadow: var(--shadow-3); }
+.update-prompt span { flex: 1 1 200px; }
+.disclaimer-banner { padding-top: max(var(--space-2), env(safe-area-inset-top, 0px)); padding-left: max(var(--space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--space-4), env(safe-area-inset-right, 0px)); }
+.main { padding-bottom: max(var(--space-5), env(safe-area-inset-bottom, 0px)); }
+.app-footer { padding-bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px)); }
+@media (max-width: 899px) {
+  .topbar { padding-left: max(var(--space-3), env(safe-area-inset-left, 0px)); padding-right: max(var(--space-3), env(safe-area-inset-right, 0px)); }
+  .main { padding-left: max(var(--space-4), env(safe-area-inset-left, 0px)); padding-right: max(var(--space-4), env(safe-area-inset-right, 0px)); padding-bottom: max(var(--space-4), env(safe-area-inset-bottom, 0px)); }
+}
+@media (max-width: 599px) { .disclaimer-banner { padding-top: max(4px, env(safe-area-inset-top, 0px)); } }

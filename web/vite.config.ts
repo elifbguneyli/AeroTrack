@@ -3,6 +3,7 @@ import { createReadStream, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { VitePWA } from 'vite-plugin-pwa';
 import { resolveCommit } from './scripts/commit.mjs';
 
 /**
@@ -28,9 +29,49 @@ function litertDevRuntime(): Plugin {
   };
 }
 
+/**
+ * PWA (ADR-0010): precache the app shell only. No runtime caching at all, so Frankfurter, Supabase, Netlify
+ * Functions, GitHub, Hugging Face, /version.json and /sw.js always go to the network. The model cache
+ * (aerotrack-local-models-v1) is not a Workbox cache and is never touched by the SW.
+ */
+const pwa = VitePWA({
+  registerType: 'prompt',
+  injectRegister: false,
+  manifest: {
+    name: 'AeroTrack',
+    short_name: 'AeroTrack',
+    description: 'Educational prototype for aviation procurement and repair management. Synthetic data only.',
+    start_url: '/',
+    scope: '/',
+    display: 'standalone',
+    theme_color: '#0f2340',
+    background_color: '#f4f6f9',
+    icons: [
+      { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+      { src: '/icons/icon-512-maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+    ],
+  },
+  workbox: {
+    cacheId: 'aerotrack-sw',
+    globPatterns: ['**/*.{js,css,html,svg,png,woff2,webmanifest}'],
+    globIgnores: ['litert/**', '**/*.wasm', '**/*.onnx', '**/ort-wasm*', 'version.json'],
+    navigateFallback: '/index.html',
+    navigateFallbackDenylist: [/^\/\.netlify\//, /^\/version\.json/, /^\/litert\//],
+    cleanupOutdatedCaches: true,
+    skipWaiting: false,
+    clientsClaim: false,
+    runtimeCaching: [],
+  },
+});
+
 export default defineConfig({
-  plugins: [react(), litertDevRuntime()],
-  define: { __APP_COMMIT__: JSON.stringify(resolveCommit()) },
+  plugins: [react(), litertDevRuntime(), pwa],
+  define: {
+    __APP_COMMIT__: JSON.stringify(resolveCommit()),
+    // Explicit opt-in to register the SW outside the production hostname (e.g. local offline tests): PWA_REGISTER=1.
+    __PWA_REGISTER__: JSON.stringify(process.env.PWA_REGISTER === '1'),
+  },
   // The AI Experts console reads ../.claude/agents, ../.claude/skills and ../knowledge at build time.
   server: { fs: { allow: ['..'] } },
   test: {
