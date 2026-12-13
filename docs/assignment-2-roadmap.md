@@ -1,5 +1,13 @@
 # Assignment 2 — Implementation Roadmap
 
+> **Status update 2026-12-13 - reduced scope (owner decision).** Short, accurate delivery with no new process.
+> **Done (committed):** auth (Supabase email/password, Google, TOTP MFA), Frankfurter rates, PWA, How It Works, local data
+> safety, self-hosted LiteRT runtime, CI and Netlify configuration. **Done (uncommitted, awaiting review):** agent
+> pipeline (Netlify Functions `agent-base`, `proposals`, `proposal-decide`, `proposal-commit`, `proposal-status`,
+> `proposal-merge`, migration 0002, `path-policy` workflow). **Owner steps:** [devops/deploy-a2.md](devops/deploy-a2.md).
+> **Deferred:** Nager.Date holidays UI, proposal resume after a crash, function rate limits, service-worker kill switch
+> automation, client-commit header. The phase table below is the original plan and is not updated for this scope.
+
 Status: **v1.1 — decisions approved by the owner; Phases 0–2 done (preparation only); Q-1…Q-5 and D-12 approved; Phase 3 interviews pending (owner-led); no A2 application features implemented** · Updated: 2026-12-12
 Inputs: [assignment-2-gap-analysis.md](assignment-2-gap-analysis.md) · Baseline commit `2eecc76` (254/254 tests, team validation PASS)
 

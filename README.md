@@ -5,6 +5,24 @@ repair (MRO) and international logistics for a small materials team.
 
 > **Educational prototype — synthetic data only — not a certified aviation maintenance or airworthiness system. Not for operational use.**
 
+## Assignment 2
+Live site: https://aerotrack-v2.netlify.app (separate Netlify project built from `main`; Assignment 1 stays frozen at
+https://aerotrack-mro.netlify.app, tag `v1.0-assignment-1`, [ADR-0007](docs/decisions/ADR-0007-assignment-1-preservation-and-deployment.md)).
+- **Sign-in:** Supabase email/password and Google, roles (`viewer`, `super_admin`), TOTP MFA for privileged actions ([ADR-0008](docs/decisions/ADR-0008-auth-roles-mfa-and-previews.md)).
+- **Exchange rates:** Frankfurter, with a "retrieved at" label and offline fallback ([ADR-0011](docs/decisions/ADR-0011-external-data-and-multi-currency.md)).
+- **PWA:** installable, offline page, update prompt, service-worker kill switch ([ADR-0010](docs/decisions/ADR-0010-pwa-caching-update-and-kill-switch.md)).
+- **How It Works:** in-app page explaining the system (`/how-it-works`).
+- **Data safety:** local-data schema versioning and safe evolution ([ADR-0013](docs/decisions/ADR-0013-local-data-safety-schema-evolution.md)).
+- **Local AI:** Gemma 4 E2B and Qwen fallback with self-hosted LiteRT runtime and integrity checks ([ADR-0014](docs/decisions/ADR-0014-local-ai-runtime-integrity.md)); no paid AI API ([ADR-0006](docs/decisions/ADR-0006-local-ai-instead-of-claude-api.md)).
+- **Agent Console pipeline:** the local model proposes a change to an allow-listed file, a `super_admin` approves it with
+  MFA, a pull request is opened, the `build` and `path-policy` checks must pass, then a controlled merge triggers a
+  redeploy ([ADR-0012](docs/decisions/ADR-0012-agent-change-pipeline.md), [ADR-0009](docs/decisions/ADR-0009-netlify-functions-secrets-and-fail-closed.md)). Server-side secrets exist only in Netlify Functions variables.
+- **Owner deploy steps:** [docs/devops/deploy-a2.md](docs/devops/deploy-a2.md) (rollback: [runbook](docs/devops/runbook.md)).
+- Plan and status: [docs/assignment-2-roadmap.md](docs/assignment-2-roadmap.md).
+
+The sections below describe the Assignment 1 baseline (localStorage only, no backend); sign-in and the pipeline add
+Netlify Functions and Supabase for auth, roles and audit only. Business data stays in the browser.
+
 ## Features
 Dashboard, Procurement, Spare Parts, Repairs, Logistics, Suppliers, Alerts, AI Experts, Resources, Settings.
 
