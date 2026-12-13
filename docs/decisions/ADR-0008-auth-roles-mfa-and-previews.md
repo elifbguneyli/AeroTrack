@@ -94,8 +94,8 @@ reads the current session on every call, never a cached token) `[SIENNA]`.
 | Action (function) | Role | `aal` |
 |---|---|---|
 | `me` | any signed-in user | any (returns `{ userId, role, aal, mfaEnrolled }`; no email) |
-| proposals: create, list, read, reject | `super_admin` | `aal1` accepted |
-| proposals: **approve** | `super_admin` | **`aal2`** |
+| proposals: create, list, read | `super_admin` | `aal1` accepted |
+| proposals: **approve**, **reject** (reject closes the PR on GitHub, ADR-0012) | `super_admin` | **`aal2`** |
 | `proposal-commit` | `super_admin` | **`aal2`** |
 | `proposal-merge` | `super_admin` | **`aal2`** |
 | `agent-prs` (read-only) | `super_admin` | `aal1` accepted |

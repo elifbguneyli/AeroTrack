@@ -94,7 +94,7 @@ stateDiagram-v2
 - Update checks run on `visibilitychange` and on a coarse interval (60 min `[ASSUMPTION]`).
 - **Security releases** (A2-S-11): when `/version.json` has `security: true` and its `commit` differs from the
   embedded `__APP_COMMIT__`, the app shows a non-dismissible "Update required" notice after the user can save, and
-  privileged console actions are disabled until reload. Functions refuse clients below `minClientCommit`. Fields,
+  privileged console actions are disabled until reload. Functions refuse privileged writes from a client whose commit is not exactly the function's own build commit (`409 client_outdated`, version-json contract); this is a stale-client guard, not an authorization control. Fields,
   build source and polling are defined in [`version-json-contract.md`](../architecture/version-json-contract.md)
   (Arjun, WP1.4); `COMMIT_REF`/`CONTEXT` availability at build is `[NEEDS VERIFICATION]` with a safe fallback there.
 - **Other open tabs** (R1 change 3): after Reload in tab A (`updateServiceWorker(true)`), the new SW controls tab B
