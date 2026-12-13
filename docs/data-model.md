@@ -374,3 +374,161 @@ transitions in one DB transaction (guard → status → `<event>_at` → audit);
   acknowledgement / revised n times" (v1 uses the promise at submit); R2 QUOTE_RECEIVED as a status. → Maya (ADR-0005).
 - F5: `incoterm` is not on the PO (shipment only). → Sofia/Priya.
 - Open-RO count includes DRAFT (repair review R13 suggested excluding it). → Ingrid/Kenji.
+
+## 11. Schema v2 (Assignment 2)
+Owner: Tomasz · WP2.0 · 2026-12-13 · Status: **specification** (implemented by Diego in WP2.2; not as-built).
+Authoritative: [ADR-0011](decisions/ADR-0011-external-data-and-multi-currency.md) D4–D8 (OD-5, OD-6),
+[ADR-0013](decisions/ADR-0013-local-data-safety-schema-evolution.md) (release ordering, backups, read-only modes).
+Code read: `domain/{types,validation,workflows,rules}.ts`, `data/persistence.ts`, `lib/kpi.ts`. Reviewers: Sofia (PO),
+Kenji (RO), Amara (shipment), Ines (FX fields). Where this section and §1–§10 differ, this section wins for v2.
+
+### 11.1 Types
+| Type | Definition |
+|---|---|
+| `BASE_CURRENCY` | constant `'USD'` (FR-X-05 configurable base stays deferred) |
+| `CURRENCY_CODES` | `['USD','EUR','GBP','CHF','CAD','SGD','TRY'] as const`; `CurrencyCode` = its union. Two-decimal only. ECB coverage per code `[NEEDS VERIFICATION]` at P-C; a code without a reference rate follows §11.3 (manual or blocked), it is not removed from the list. |
+| `CountryCode` | string `^[A-Z]{2}$` (ISO 3166-1 alpha-2), same rule as `Supplier.country`; no list check (Nager decides support) |
+| `FxSource` | `'FRANKFURTER_V2_ECB' \| 'MANUAL'` |
+| `FxSnapshot` | fields below; **[WF]**, written once by a transition, immutable, never re-converted |
+
+| FxSnapshot field | Type | Req | Validation (on write **and** on load) |
+|---|---|---|---|
+| baseCurrency | `'USD'` | Y | literal |
+| quoteCurrency | `Exclude<CurrencyCode,'USD'>` | Y | in allowlist, ≠ USD, **= owning record's currency** |
+| amountOriginal | number | Y | money (0 … 99,999,999.99, ≤ 2 dp, **not** re-rounded); = the source amount (§11.2) |
+| amountBase | number | Y | `=== round2(amountOriginal × fxRate)` (computed in `domain/money.ts`, never taken from input) |
+| fxRate | number | Y | finite, 1e-6 ≤ x ≤ 1e6; USD per 1 quoteCurrency **as served**, never inverted or rounded |
+| fxRateDate | IsoDate | Y | real calendar date ≤ `fxRetrievedAt` date + 1; the served row's date, not the requested date |
+| fxSource | FxSource | Y | enum |
+| fxRetrievedAt | IsoDateTime | Y | ISO timestamp |
+| manualReason | string | cond | **required iff MANUAL**, forbidden otherwise; trimmed, 1–200 chars after the shared sanitiser (control, zero-width, bidi stripped) |
+
+`MANUAL` semantics (ADR-0011 D4): `fxRateDate` = UTC date of entry, `fxRetrievedAt` = entry time (so
+`fxRateDate === fxRetrievedAt.slice(0,10)` is validated); the rate passes the same finite/positive/sanity-band check;
+the record, approval view and activity entry show "Manual rate". The deviation-from-last-cached-rate warning (default
+5 % `[ASSUMPTION]`) is computed at entry and written into the activity summary; it is not a snapshot field.
+Rate age is **not** checked on load (old records stay valid); it is a transition guard only (§11.3).
+
+### 11.2 Fields per entity (changes only)
+| Entity | Field | Type | Req | Rule |
+|---|---|---|---|---|
+| PurchaseOrder | currency | CurrencyCode | Y | was literal `'USD'` **[WF]**; now user-chosen on create, editable in DRAFT only (existing `editableFields`); default `'USD'` |
+| PurchaseOrder | fx | FxSnapshot | cond | **[WF]**; forbidden in DRAFT and when currency = USD; written by `submit` when currency ≠ USD; source amount = `poTotal(po)` (lines + shippingCost, all in `po.currency`; shipping in PO currency is an `[ASSUMPTION]`); kept on CANCELLED |
+| PurchaseOrder | replacesPoId | string | N | set on create only, then immutable; must reference an existing CANCELLED PO with the same `supplierId` with `submittedAt` set (cancel is only possible from DRAFT/SUBMITTED/ACKNOWLEDGED, so this means cancelled after submit); at most one PO may replace a given PO (§11.4) |
+| PurchaseOrderLine | — | — | — | unchanged; `unitPrice` is in `po.currency`; per-line USD is display-only "indicative" |
+| RepairOrder | currency | CurrencyCode | Y | covers `estimatedCost`, `quotedCost`, `finalCost`; default `'USD'`; editable while no quote is recorded; `record_quote` may set it **atomically with `quotedCost`** (payload `currency`); locked after that, "Currency is fixed once a quote is recorded" |
+| RepairOrder | quotedFx | FxSnapshot | cond | **[WF]**; written by `approve_quote` when currency ≠ USD; source = `quotedCost`; forbidden unless `quoteApprovedDate` is set |
+| RepairOrder | finalFx | FxSnapshot | cond | **[WF]**; written by `complete` when currency ≠ USD **and** `finalCost > 0` (0 needs no rate); source = `finalCost`; forbidden unless `finalCost` is set |
+| Shipment | declaredValueCurrency | CurrencyCode | cond | required when `declaredValue` is present; may be set alone; **no snapshot** (customs valuation is not determined by the system `[NEEDS PROFESSIONAL VERIFICATION]`) |
+| Shipment | originCountry / destinationCountry | CountryCode | N | holiday inputs only; may be equal (domestic); not checked against `isInternational` (advisory) |
+| DbState | settings | `{ homeCountry?: CountryCode }` | Y (may be `{}`) | new top-level object (not a collection); travels with export/import; Reset demo data reseeds it; seed `homeCountry: 'TR'` (docs/11 operator base IST) |
+| SparePart | unitCost | number | — | unchanged, USD stock valuation (out of scope) |
+
+NTE: `quoteExceedsEstimate` compares only within `ro.currency`. If `record_quote` changes the currency and an
+`estimatedCost` exists, the domain **clears `estimatedCost`** and the activity entry says "Estimate cleared: it was in
+<old> and the quote is in <new>"; the NTE check is then skipped. NTE is never compared across currencies and never
+converted. **Revised or additional-work quote after `approve_quote`: blocked in v2.** `record_quote` and `approve_quote`
+are allowed only in UNDER_EVALUATION, so after QUOTE_APPROVED they fail with the stable code **`INVALID_TRANSITION`**,
+and `quotedCost`/`quotedFx` are [WF] (`update` rejected). The user records the extra work in `notes` or opens a new RO;
+`finalFx` captures the final amount. Later idea: a second snapshot (`revisedQuotedFx` or a snapshot list). USD records need no
+snapshot: USD→USD is the identity of the base, not an assumed rate.
+
+### 11.3 Commitment points and rate policy
+**PO decision: the commitment point is `PO-T1 submit` (DRAFT → SUBMITTED).** Justification: (1) v1 has no approval
+state (`PO_STATUSES`); `submit` is the only transition out of DRAFT and runs once (no way back to DRAFT); (2) SUBMITTED is
+the first status in `SPEND_STATUSES` (ADR-0004 D3), so it is exactly "the first transition after which the PO counts as
+committed spend" (ADR-0011 D5); (3) `submit` already freezes the commercial content (`editableFields` allows only
+`promisedDeliveryDate`, `priority`, `notes` afterwards) and the OTD baseline (`originalPromisedDate`), so amount,
+currency and snapshot are frozen together; (4) v1 implements no BR-01/BR-06 threshold check, so none precedes it.
+Forward rule: any USD-threshold check added later (BR-01, BR-06) must read `poTotalUsd` and therefore sit **at or after**
+the snapshot; if a `PENDING_APPROVAL` state is introduced, the snapshot moves to the transition into it (new ADR, schema bump).
+**RO:** `RO-T5 approve_quote` → `quotedFx` (the customer commits to the quote; customer-delay end); `RO-T9 complete` →
+`finalFx` (the vendor's final cost becomes known). `record_quote` may repeat before approval and writes no snapshot.
+
+Guard at each commitment transition when currency ≠ USD (`TransitionPayload.fx` = candidate
+`{fxRate, fxRateDate, fxSource, fxRetrievedAt, manualReason?}`; amounts are computed by the domain, never accepted):
+1. `FRANKFURTER_V2_ECB` candidate (live, or app cache even past its 6 h TTL) with age = whole UTC calendar days from
+   `fxRateDate` to today (UTC) **≤ 5** → write snapshot. Age > 4 shows the "stale" badge (same function).
+2. else `MANUAL` candidate with a valid `manualReason` → write snapshot, warning "Manual rate".
+3. else fail `GUARD_FAILED` "No reference rate available — enter a manual rate with a reason". **Never 1:1, never a
+   default, never a model-computed rate.** A candidate on a USD record is rejected.
+The transition's activity summary carries rate, rate date, source (and manual reason/deviation).
+
+### 11.4 Locks after commitment and re-snapshot path
+| Record | Locked after commitment | Still editable |
+|---|---|---|
+| PO (SUBMITTED onward) | `currency`, `lines`, `shippingCost`, `fx` | `promisedDeliveryDate`, `priority`, `notes` (unchanged v1 locks) |
+| RO (from `record_quote`) | `currency`; `quotedCost` stays [WF]; `quotedFx`, `finalFx` [WF] once written | `estimatedCost` and other non-[WF] fields per v1 locks |
+| Shipment | nothing new (no snapshot) | `declaredValue` + currency until DELIVERED/CANCELLED |
+
+**No in-place re-snapshot in v2.** The explicit, audited path is cancel and replace, valid only from
+SUBMITTED/ACKNOWLEDGED: `cancel` the PO (reason required), then create a new PO with `replacesPoId` set. It is submitted
+normally and gets a **new OTD baseline** (`originalPromisedDate` at its own `submit`) and its own `fx`. The cancelled PO
+keeps its `fx` (audit) and is excluded from spend because CANCELLED is not in `SPEND_STATUSES`. A PO cancelled and
+replaced is **not counted as an OTD miss** `[ASSUMPTION]` (Ingrid to confirm; CANCELLED POs already have no
+`actualDeliveryDate`, so v1 OTD skips them). Price correction after SHIPPED is out of scope for v2. Later idea: a
+"Copy as new PO" UI action (not in v2). RO amounts after approval change only through transitions. A rate is never
+refreshed on a committed record, and history is never re-converted.
+
+### 11.5 Spend semantics (`lib/kpi.ts`, supersedes ADR-0004 D3 value per ADR-0011 D8)
+- `poTotalUsd(po): number | null` = `poTotal(po)` if USD; `po.fx.amountBase` if present; else **`null`**.
+- `procurementSpend` / monthly spend: Σ non-null `poTotalUsd` over `SPEND_STATUSES` (unchanged), plus
+  `excludedCount` = POs in those statuses with `null` → UI note "n POs without a stored rate are not included".
+- `SPEND_DEFINITION` text: "Sum of PO totals in USD (USD POs at face value; other currencies at the rate fixed at
+  submit) for Submitted … Closed. POs without a stored rate are excluded and counted. Formula: sum(poTotalUsd)."
+- `roCostUsd(ro)`: face value if USD; `0` if `finalCost === 0`; `finalFx.amountBase` if present; else `null`
+  (excluded and counted). Never mixes quoted and final.
+- `roCommittedUsd(ro)` (exposure, approved and not yet complete, `finalCost` absent): `quotedCost` if USD, else
+  `quotedFx.amountBase`, else `null`. After `complete`, use `roCostUsd`.
+
+### 11.6 Validation and `KNOWN_KEYS`
+- Replace `if (v.currency !== 'USD')` (`validatePurchaseOrder`) with allowlist membership; same check for RO
+  `currency` and shipment `declaredValueCurrency`. No upper-casing coercion: invalid codes fail.
+- `KNOWN_KEYS` additions: `purchaseOrders` + `fx`, `replacesPoId`; `repairOrders` + `currency`, `quotedFx`, `finalFx`; `shipments` +
+  `declaredValueCurrency`, `originCountry`, `destinationCountry`. `MONEY_KEYS` unchanged (nested amounts are validated,
+  never rounded). New `SETTINGS_KEYS = ['homeCountry']`.
+- `validateFxSnapshot(v, owner, sourceAmount)`: plain object (not array, not null); `Object.keys` ⊆ `FX_KEYS` (**unknown
+  nested keys, including `__proto__`/`constructor`, make the record invalid** → dropped on load with backup and
+  `RECORDS_DROPPED`, rejected on write); all field rules of §11.1; placement rules of §11.2.
+- Load does **not** require `fx` on a committed non-USD PO (would drop records); spend treats it per §11.5.
+- `settings`: missing or non-object → `{}`; unknown keys dropped; invalid `homeCountry` removed (counted in
+  `droppedCount`). Envelope check does not require `settings` (v1 exports stay importable).
+
+### 11.7 Migration v1 → v2 (`MIGRATIONS[1]`, `SCHEMA_VERSION = 2`)
+Pure, total (never throws on malformed rows: non-objects passed through for validation to drop), idempotent:
+`purchaseOrders[*].currency ??= 'USD'`; `repairOrders[*].currency ??= 'USD'`; `shipments[*]`: if `declaredValue` is
+present and `declaredValueCurrency` absent → `'USD'`; `settings ??= {}` (no `homeCountry` guessed for user data).
+No snapshots are created (all v1 money is USD); no amount changes, so total and monthly spend are identical before and
+after. Release only after the ADR-0013 floor is live (D2), with `minClientCommit` ≥ floor (ADR-0010 D3). Seed v2:
+docs/11 records stay USD (worked values unchanged); add ≥ 1 EUR PO and 1 GBP RO with `MANUAL` snapshots,
+`manualReason: "Synthetic seed rate (demo data)"`, so no invented rate is labelled as ECB.
+
+### 11.8 Holiday data: derived, not stored
+Holiday warnings are computed at render from stored inputs (supplier `country`, shipment `originCountry` /
+`destinationCountry`, `settings.homeCountry`, PO/RO/shipment dates) plus the ADR-0011 D3 cache. Nothing holiday-related
+is stored on records because: the cache is deliberately outside `DbState` (reset/import must not touch it); provider
+data and TTLs change, so a stored copy would go stale; and OD-6 forbids holiday context from becoming a recorded delay
+reason (kept apart from `documentedReasons`). OTD/TAT stay calendar-day (docs/07).
+
+### 11.9 Tests WP2.2 must have
+1. v2 state with `fx`, `quotedFx`, `finalFx`, `declaredValueCurrency`, countries, `settings` survives save → load →
+   export → import unchanged (deep-equal), `fxRate` bit-identical.
+2. `normalizeRecord` keeps every new key; snapshot with an extra / `__proto__` key is rejected (record dropped on load).
+3. Validator table: each §11.1 field rule (bad currency, USD quote, rate 0/NaN/1e7, amountBase ≠ round2, MANUAL without
+   or with 201-char reason, reason on ECB source, MANUAL date ≠ entry date, fx in DRAFT, fx on USD PO, quotedFx without
+   approval, finalFx without finalCost, currency ≠ owner currency).
+4. Migration: v1 seed → v2 sets defaults; `M(M(s))` deep-equals `M(s)`; total and monthly spend equal before/after;
+   malformed rows do not throw; v1 export file imports and migrates.
+5. Commitment guards: `submit` / `approve_quote` / `complete` with fresh ECB (age 0, 5 → ok; 6 → blocked), stale cache
+   past TTL but ≤ 5 days → ok, manual with reason → ok + flagged, none → `GUARD_FAILED`; USD needs no candidate;
+   `finalCost = 0` needs none; payload amounts are ignored (domain computes).
+6. Locks: PO currency/lines/shippingCost rejected from SUBMITTED; `record_quote` with a new currency sets it, clears a
+   different-currency `estimatedCost` with an activity note, skips NTE; RO currency rejected afterwards; snapshots
+   rejected on `update`; `record_quote`/`approve_quote` after QUOTE_APPROVED → `INVALID_TRANSITION`.
+7. Replacement: `replacesPoId` survives save/load; rejected if the target is missing, not CANCELLED, cancelled from
+   DRAFT, another supplier, already replaced, or changed after create; the cancelled PO keeps `fx`, is out of spend
+   and is not an OTD miss; the new PO has its own `originalPromisedDate` and `fx`.
+8. KPI: `poTotalUsd` for USD, snapshot, missing → `null`; `roCostUsd` 0 for `finalCost = 0`; `roCommittedUsd` = `quotedFx.amountBase`; spend excludes and counts; docs/11 values unchanged
+   (PO-26-0318 38,350.00).
+9. Activity summary of a committing transition contains rate, rate date, source (and "Manual rate").
+10. Newer-schema guard regression: a v1 build (`currentVersion: 1`) opens v2 data read-only, byte-identical (ADR-0013).
