@@ -5,6 +5,7 @@
  */
 import { isIsoDate } from './dates';
 import { daysBetween } from './dates';
+import { isCurrencyCode, resolveFxSnapshot, type FxCandidate, type FxReasonCode } from './money';
 import {
   PO_STATUS_LABELS,
   RO_STATUS_LABELS,
@@ -28,6 +29,7 @@ import {
   type FieldErrors,
 } from './validation';
 import type {
+  CurrencyCode,
   DbData,
   IsoDate,
   IsoDateTime,
@@ -55,7 +57,11 @@ export type PayloadField =
   | 'promisedDeliveryDate'
   | 'trackingNumber';
 
-/** Union of every payload field an event may use; each event documents which it reads (`requires` / `optional`). */
+/**
+ * Union of every payload field an event may use; each event documents which it reads (`requires` / `optional`).
+ * `currency` (record_quote) and `fx` (commitment transitions) are structured, not form text: they are deliberately not
+ * listed in `requires`/`optional`; `ActionInfo.needsFx` tells the UI when a rate candidate is expected.
+ */
 export interface TransitionPayload {
   /** Event date (default today): sent/received/completed/delivered date etc. */
   date?: IsoDate;
@@ -69,6 +75,13 @@ export interface TransitionPayload {
   customsHoldReason?: string;
   promisedDeliveryDate?: IsoDate;
   trackingNumber?: string;
+  /** `record_quote`: sets the RO currency atomically with the quote (only while no quote is recorded yet). */
+  currency?: CurrencyCode;
+  /**
+   * Rate candidate for a commitment transition of a non-USD record (PO `submit`, RO `approve_quote`, RO `complete`).
+   * Amounts are never taken from it: the domain computes them from the record. Rejected on a USD record.
+   */
+  fx?: FxCandidate;
 }
 
 export interface TransitionDef<S extends string> {
@@ -94,6 +107,8 @@ export interface TransitionFailure {
   code: TransitionErrorCode;
   message: string;
   fieldErrors?: FieldErrors;
+  /** Stable machine code when the failure is about the exchange rate (see FX_REASON_CODES). */
+  reasonCode?: FxReasonCode;
 }
 export type TransitionResult<T> =
   | { ok: true; entity: T; event: string; from: string; to: string; warnings: string[]; summary: string }
@@ -180,13 +195,41 @@ export interface ActionInfo {
   destructive: boolean;
   /** Set when a static guard already blocks the action (UI: disable + show this text). */
   blockedReason?: string;
+  /** Commitment transition on a non-USD record: the caller must offer a rate candidate (`payload.fx`). */
+  needsFx?: boolean;
+  /** Currency the rate is for, when `needsFx`. */
+  fxCurrency?: Exclude<CurrencyCode, 'USD'>;
+}
+
+/** Events that write an exchange-rate snapshot on a non-USD record (data-model s11.3). */
+const FX_EVENTS: Record<TransitionEntityType, readonly string[]> = {
+  PURCHASE_ORDER: ['submit'],
+  REPAIR_ORDER: ['approve_quote', 'complete'],
+  SHIPMENT: [],
+};
+function fxCurrencyFor(kind: TransitionEntityType, entity: PurchaseOrder | RepairOrder | Shipment, event: string): Exclude<CurrencyCode, 'USD'> | undefined {
+  if (!FX_EVENTS[kind].includes(event)) return undefined;
+  const c = (entity as PurchaseOrder | RepairOrder).currency;
+  return c && c !== 'USD' ? c : undefined;
 }
 
 // ------------------------------------------------------------ helpers
 const fail = (code: TransitionErrorCode, message: string, fieldErrors?: FieldErrors): { error: TransitionFailure } => ({
   error: { code, message, ...(fieldErrors ? { fieldErrors } : {}) },
 });
-type Step<T> = { to: string; patch: Partial<T>; warnings?: string[]; summary?: string } | { error: TransitionFailure };
+type Step<T> = { to: string; patch: Partial<T>; warnings?: string[]; summary?: string; detail?: string } | { error: TransitionFailure };
+
+const fxFail = (reasonCode: FxReasonCode, message: string): { error: TransitionFailure } => ({
+  error: { code: 'GUARD_FAILED', message, fieldErrors: { fx: message }, reasonCode },
+});
+/** Builds the snapshot for a commitment transition (or rejects a candidate offered on a USD record). */
+function fxStep(currency: CurrencyCode, amount: number, candidate: unknown, now: IsoDateTime) {
+  if (currency === 'USD') {
+    return candidate === undefined || candidate === null ? ({ snapshot: undefined } as const) : fxFail('FX_CANDIDATE_NOT_ALLOWED', 'A USD record needs no exchange rate');
+  }
+  const res = resolveFxSnapshot({ currency, amount, candidate, nowIso: now });
+  return res.ok ? ({ snapshot: res.snapshot, warnings: res.warnings, detail: res.detail } as const) : fxFail(res.reasonCode, res.message);
+}
 
 const hasText = (v: string | undefined): v is string => !!v && v.trim().length > 0;
 const needReason = (v: string | undefined, key = 'reason', label = 'Reason') =>
@@ -220,6 +263,7 @@ export function availableActions(
     .filter((t) => t.from.includes(status))
     .map((t) => {
       const blockedReason = preflight(kind, entity, t.event, ctx);
+      const fxCurrency = fxCurrencyFor(kind, entity, t.event);
       return {
         event: t.event,
         label: t.label,
@@ -228,6 +272,7 @@ export function availableActions(
         optional: t.optional,
         destructive: !!t.destructive,
         ...(blockedReason ? { blockedReason } : {}),
+        ...(fxCurrency ? { needsFx: true, fxCurrency } : {}),
       };
     });
 }
@@ -235,10 +280,17 @@ export function availableActions(
 // ------------------------------------------------------------ handlers
 function poStep(po: PurchaseOrder, event: string, p: TransitionPayload, d: IsoDate, now: IsoDateTime): Step<PurchaseOrder> {
   switch (event) {
-    case 'submit':
+    case 'submit': {
       if (po.lines.length < 1) return fail('GUARD_FAILED', 'Add at least one line before submitting', { lines: 'At least one line is required' });
       if (poTotal(po) <= 0) return fail('GUARD_FAILED', 'Order total must be greater than zero', { lines: 'Total must be greater than zero' });
-      return { to: 'SUBMITTED', patch: { submittedAt: now, originalPromisedDate: po.promisedDeliveryDate } };
+      const fx = fxStep(po.currency, poTotal(po), p.fx, now);
+      if ('error' in fx) return fx;
+      return {
+        to: 'SUBMITTED',
+        patch: { submittedAt: now, originalPromisedDate: po.promisedDeliveryDate, ...(fx.snapshot ? { fx: fx.snapshot } : {}) },
+        ...(fx.snapshot ? { warnings: fx.warnings, detail: fx.detail } : {}),
+      };
+    }
     case 'acknowledge': {
       const promised = p.promisedDeliveryDate ?? po.promisedDeliveryDate;
       if (!isIsoDate(promised)) return fail('GUARD_FAILED', 'Promised date is invalid', { promisedDeliveryDate: 'Enter a valid date' });
@@ -264,7 +316,7 @@ function poStep(po: PurchaseOrder, event: string, p: TransitionPayload, d: IsoDa
   }
 }
 
-function roStep(ro: RepairOrder, event: string, p: TransitionPayload, d: IsoDate): Step<RepairOrder> {
+function roStep(ro: RepairOrder, event: string, p: TransitionPayload, d: IsoDate, now: IsoDateTime): Step<RepairOrder> {
   const warnings: string[] = [];
   switch (event) {
     case 'send':
@@ -276,14 +328,30 @@ function roStep(ro: RepairOrder, event: string, p: TransitionPayload, d: IsoDate
       return { to: 'UNDER_EVALUATION', patch: {} };
     case 'record_quote': {
       if (typeof p.quotedCost !== 'number' || !(p.quotedCost > 0)) return fail('GUARD_FAILED', 'Quote amount must be greater than zero', { quotedCost: 'Enter a quote amount greater than zero' });
-      const patch = { quoteReceivedDate: d, quotedCost: p.quotedCost };
+      const patch: Partial<RepairOrder> = { quoteReceivedDate: d, quotedCost: p.quotedCost };
+      let detail: string | undefined;
+      if (p.currency !== undefined && p.currency !== ro.currency) {
+        if (!isCurrencyCode(p.currency)) return fail('GUARD_FAILED', 'Currency is not a valid choice', { currency: 'Choose an allowed currency' });
+        if (ro.quotedCost !== undefined) return fail('GUARD_FAILED', 'Currency is fixed once a quote is recorded', { currency: 'Currency is fixed once a quote is recorded' });
+        patch.currency = p.currency;
+        if (ro.estimatedCost > 0) {
+          // NTE is never compared across currencies and never converted: the estimate is cleared (stored as 0) and the check skipped.
+          patch.estimatedCost = 0;
+          detail = `Estimate cleared: it was in ${ro.currency} and the quote is in ${p.currency}`;
+          warnings.push(`${detail}. The NTE comparison is skipped.`);
+        }
+      }
       if (quoteExceedsEstimate({ ...ro, ...patch })) warnings.push('Quote exceeds the estimate (NTE).');
-      return { to: 'UNDER_EVALUATION', patch, warnings, summary: 'Quote recorded' };
+      return { to: 'UNDER_EVALUATION', patch, warnings, summary: 'Quote recorded', ...(detail ? { detail } : {}) };
     }
-    case 'approve_quote':
+    case 'approve_quote': {
       if (!ro.quoteReceivedDate || ro.quotedCost === undefined) return fail('GUARD_FAILED', 'Record the quote before approving it');
       if (quoteExceedsEstimate(ro)) warnings.push('Quote exceeds the estimate (NTE).');
-      return { to: 'QUOTE_APPROVED', patch: { quoteApprovedDate: d }, warnings };
+      const fx = fxStep(ro.currency, ro.quotedCost, p.fx, now);
+      if ('error' in fx) return fx;
+      if (fx.snapshot) warnings.push(...fx.warnings);
+      return { to: 'QUOTE_APPROVED', patch: { quoteApprovedDate: d, ...(fx.snapshot ? { quotedFx: fx.snapshot } : {}) }, warnings, ...(fx.snapshot ? { detail: fx.detail } : {}) };
+    }
     case 'decline_quote': {
       const r = needReason(p.reason);
       if (r) return r;
@@ -301,7 +369,16 @@ function roStep(ro: RepairOrder, event: string, p: TransitionPayload, d: IsoDate
         return fail('GUARD_FAILED', 'From evaluation only No fault found or Inspected/tested can be completed directly', { outcome: 'Allowed from evaluation: No fault found, Inspected/tested' });
       }
       if (typeof p.finalCost !== 'number' || !Number.isFinite(p.finalCost) || p.finalCost < 0) return fail('GUARD_FAILED', 'Final cost must be zero or more', { finalCost: 'Enter the final cost' });
-      return { to: 'COMPLETED', patch: { completedDate: d, outcome: p.outcome, finalCost: p.finalCost } };
+      // A zero final cost needs no rate (nothing to convert); a candidate offered for it is ignored on a non-USD record.
+      const fx = p.finalCost === 0 && ro.currency !== 'USD' ? ({ snapshot: undefined } as const) : fxStep(ro.currency, p.finalCost, p.fx, now);
+      if ('error' in fx) return fx;
+      if (fx.snapshot) warnings.push(...fx.warnings);
+      return {
+        to: 'COMPLETED',
+        patch: { completedDate: d, outcome: p.outcome, finalCost: p.finalCost, ...(fx.snapshot ? { finalFx: fx.snapshot } : {}) },
+        warnings,
+        ...(fx.snapshot ? { detail: fx.detail } : {}),
+      };
     }
     case 'receive_back':
       return { to: 'RETURNED', patch: { returnedDate: d } };
@@ -417,7 +494,7 @@ export function applyTransition<T extends PurchaseOrder | RepairOrder | Shipment
     kind === 'PURCHASE_ORDER'
       ? (poStep(entity as PurchaseOrder, event, payload, d, now) as Step<T>)
       : kind === 'REPAIR_ORDER'
-        ? (roStep(entity as RepairOrder, event, payload, d) as Step<T>)
+        ? (roStep(entity as RepairOrder, event, payload, d, now) as Step<T>)
         : (shipmentStep(entity as Shipment, event, payload, d, now) as Step<T>);
   if ('error' in step) return { ok: false, error: step.error };
 
@@ -437,7 +514,8 @@ export function applyTransition<T extends PurchaseOrder | RepairOrder | Shipment
     const w = supplierWarning(ctx.supplier);
     if (w) warnings.push(w);
   }
-  const summary = step.to === status ? (step.summary ?? def_.label) : `Status ${labels[status] ?? status} → ${labels[step.to] ?? step.to}`;
+  const head = step.to === status ? (step.summary ?? def_.label) : `Status ${labels[status] ?? status} → ${labels[step.to] ?? step.to}`;
+  const summary = step.detail ? `${head}; ${step.detail}` : head;
   return { ok: true, entity: next, event, from: status, to: step.to, warnings, summary };
 }
 
@@ -464,4 +542,15 @@ export function editableFields(collection: string, status: string): readonly str
     return status === 'DELIVERED' || status === 'CANCELLED' ? ['notes'] : 'ALL';
   }
   return 'ALL';
+}
+
+/**
+ * Fields that `update()` must reject even though `editableFields` would allow them (schema v2 locks, data-model s11.4):
+ * `replacesPoId` is set on create only; an RO's `currency` is fixed once a quote is recorded.
+ * Returns a field -> message map; empty when nothing extra is locked.
+ */
+export function lockedUpdateFields(collection: string, record: { quotedCost?: number }): Record<string, string> {
+  if (collection === 'purchaseOrders') return { replacesPoId: 'The replaced order cannot be changed after the order is created' };
+  if (collection === 'repairOrders' && record.quotedCost !== undefined) return { currency: 'Currency is fixed once a quote is recorded' };
+  return {};
 }

@@ -43,6 +43,7 @@ export const ro = (over: Partial<RepairOrder> = {}): RepairOrder => ({
   priority: 'ROUTINE',
   workscope: 'Repair/overhaul as required per CMM',
   expectedCompletionDate: '2026-12-20',
+  currency: 'USD',
   estimatedCost: 10000,
   ...over,
 });

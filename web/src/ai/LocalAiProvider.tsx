@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { checkDevice, deviceFor, type DeviceReport } from './compat';
 import { deleteCached } from './download';
+import { deleteIntegrityMarker, readIntegrity, verifyCachedModel, type HasherFactory, type IntegrityState } from './integrity';
 import { GEMMA_URL, MODELS, type ModelId } from './models';
 import { LocalAiContext, type LocalAiApi } from './localAiContext';
 import { EngineCrashedError, type ChatMessage, type EngineStatus, type GenerateOptions, type LocalEngine } from './types';
@@ -22,15 +23,38 @@ const defaultFactory: EngineFactory = async (modelId, device) => {
 
 export const INACTIVITY_MS = 4 * 60_000;
 
-export function LocalAiProvider({ children, factory = defaultFactory, deviceCheck = checkDevice, inactivityMs = INACTIVITY_MS }: {
+export function LocalAiProvider({ children, factory = defaultFactory, deviceCheck = checkDevice, inactivityMs = INACTIVITY_MS, cacheStorage, hasherFactory }: {
   children: ReactNode;
   factory?: EngineFactory;
   deviceCheck?: () => Promise<DeviceReport>;
   /** Cancel a generation when no output arrives for this long (CPU prefill of long prompts can take minutes). */
   inactivityMs?: number;
+  /** Test seams for the integrity check (default: the browser Cache API and the hash worker). */
+  cacheStorage?: CacheStorage;
+  hasherFactory?: HasherFactory;
 }) {
   const [status, setStatus] = useState<EngineStatus>({ state: 'idle' });
   const [device, setDevice] = useState<DeviceReport | null>(null);
+  const [integrity, setIntegrity] = useState<IntegrityState>('absent');
+  const [verifyProgress, setVerifyProgress] = useState<{ loadedBytes: number; totalBytes: number } | null>(null);
+  const [integrityError, setIntegrityError] = useState<string | null>(null);
+  const storage = cacheStorage ?? globalThis.caches;
+
+  const refreshIntegrity = useCallback(async () => {
+    try {
+      setIntegrity(await readIntegrity(storage));
+    } catch {
+      setIntegrity('unverified');
+    }
+  }, [storage]);
+
+  useEffect(() => {
+    let alive = true;
+    readIntegrity(storage).then((state) => alive && setIntegrity(state), () => alive && setIntegrity('unverified'));
+    return () => {
+      alive = false;
+    };
+  }, [storage]);
   const engineRef = useRef<LocalEngine | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const loadedRef = useRef<{ modelId: ModelId; device: 'webgpu' | 'wasm' } | null>(null);
@@ -72,7 +96,8 @@ export function LocalAiProvider({ children, factory = defaultFactory, deviceChec
     } catch (error) {
       setStatus({ state: 'error', modelId, message: error instanceof Error ? error.message : String(error) });
     }
-  }, [device, deviceCheck, factory]);
+    if (modelId === 'gemma-4-e2b') await refreshIntegrity();
+  }, [device, deviceCheck, factory, refreshIntegrity]);
 
   const cancel = useCallback(() => {
     abortRef.current?.abort();
@@ -87,13 +112,48 @@ export function LocalAiProvider({ children, factory = defaultFactory, deviceChec
 
   const removeDownloaded = useCallback(async () => {
     await unload();
-    await deleteCached(GEMMA_URL).catch(() => false);
+    await deleteCached(GEMMA_URL, storage).catch(() => false);
+    await deleteIntegrityMarker(storage).catch(() => undefined);
     try {
       await globalThis.caches?.delete('transformers-cache');
     } catch {
       /* optional */
     }
-  }, [unload]);
+    setIntegrityError(null);
+    await refreshIntegrity();
+  }, [unload, storage, refreshIntegrity]);
+
+  const verifyingRef = useRef(false);
+  const verifyCached = useCallback(async () => {
+    if (verifyingRef.current) return;
+    verifyingRef.current = true;
+    setIntegrityError(null);
+    setIntegrity('verifying');
+    setVerifyProgress({ loadedBytes: 0, totalBytes: MODELS['gemma-4-e2b'].downloadBytes.webgpu ?? 0 });
+    try {
+      let lastPct = -1;
+      const result = await verifyCachedModel({
+        cacheStorage: storage,
+        hasherFactory,
+        onProgress: (loadedBytes, totalBytes) => {
+          const pct = Math.floor((loadedBytes / (totalBytes || 1)) * 100);
+          if (pct !== lastPct) {
+            lastPct = pct; // at most ~100 renders for 2.34 GB
+            setVerifyProgress({ loadedBytes, totalBytes });
+          }
+        },
+      });
+      setIntegrity(result.state);
+      // Unknown bytes must not stay in the runtime: unload a Gemma engine that was started before the check.
+      if (result.state === 'mismatch' && loadedRef.current?.modelId === 'gemma-4-e2b') await unload();
+    } catch (error) {
+      setIntegrityError(error instanceof Error ? error.message : String(error));
+      await refreshIntegrity();
+    } finally {
+      setVerifyProgress(null);
+      verifyingRef.current = false;
+    }
+  }, [storage, hasherFactory, refreshIntegrity, unload]);
 
   /** One attempt with the inactivity watchdog. Rejects with EngineCrashedError on a crash or stall. */
   const attempt = useCallback(async (engine: LocalEngine, messages: ChatMessage[], options: GenerateOptions) => {
@@ -167,6 +227,9 @@ export function LocalAiProvider({ children, factory = defaultFactory, deviceChec
     }
   }, [attempt, recover]);
 
-  const api = useMemo<LocalAiApi>(() => ({ status, device, load, cancel, unload, removeDownloaded, generate }), [status, device, load, cancel, unload, removeDownloaded, generate]);
+  const api = useMemo<LocalAiApi>(
+    () => ({ status, device, load, cancel, unload, removeDownloaded, generate, integrity, verifyProgress, integrityError, verifyCached }),
+    [status, device, load, cancel, unload, removeDownloaded, generate, integrity, verifyProgress, integrityError, verifyCached],
+  );
   return <LocalAiContext.Provider value={api}>{children}</LocalAiContext.Provider>;
 }

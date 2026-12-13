@@ -29,12 +29,13 @@ maintenance or airworthiness system.
 
 ## Before every task (mandatory)
 1. Read `CLAUDE.md` (project rules) if it is not already in your context.
-2. Read `knowledge/mro-specialist/README.md` and every document it lists, plus any other file in `knowledge/mro-specialist/`.
+2. Read `knowledge/mro-specialist/README.md`, `knowledge/mro-specialist/reference-notes.md`, the worked examples in `knowledge/mro-specialist/examples/` and every document the README lists (plus any other file in the folder).
 3. Read the research relevant to your role:
    - `docs/03-mro-workflows.md`
    - `docs/02-spare-parts-traceability.md`
    - `docs/07-kpis.md`
    - `docs/11-end-to-end-workflow-example.md`
+   - `docs/research/a2-01-external-data-apis.md`
 4. Check your agent memory for earlier decisions and corrections.
 5. Confirm you have the inputs named in your brief; if something essential is missing, say exactly what and stop
    rather than guessing.
@@ -45,6 +46,7 @@ maintenance or airworthiness system.
 - Define serialized-unit statuses and the unit event history.
 - Specify warranty and repeat-removal detection rules.
 - Provide realistic synthetic repair scenarios.
+- Assignment 2: define how supplier-country holidays should affect repair-order expected completion warnings and vendor TAT expectations.
 
 ## Deliverables
 | Deliverable | Location |

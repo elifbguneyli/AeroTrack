@@ -124,3 +124,16 @@
 .md .md-h { margin: 8px 0 4px; font-size: 1rem; }
 .md-code { padding: 8px; border-radius: 6px; background: var(--surface-2); overflow-x: auto; font-family: var(--font-mono); font-size: 0.8rem; }
 .md code { font-family: var(--font-mono); font-size: 0.85em; }
+
+/* Propose a change (WP-4): plain-text diff, never HTML */
+.propose-steps { display: flex; flex-direction: column; gap: 16px; padding-left: 0; list-style: none; }
+.propose-steps h3 { margin: 0 0 8px; font-size: var(--fs-md, 1rem); }
+.propose-change .warning-text { color: var(--warning); font-size: var(--fs-sm); }
+.propose-change .success-text { color: var(--success); font-weight: 600; }
+.propose-change .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.diff-figure { margin: 8px 0; }
+.diff-view, .raw-output { overflow-x: auto; max-height: 420px; padding: 8px; border-radius: 8px; background: var(--surface-2, rgba(127, 127, 127, 0.08)); font-size: var(--fs-sm); white-space: pre; }
+.diff-line { display: block; }
+.diff-add { background: var(--success-bg); color: var(--success); }
+.diff-del { background: var(--danger-bg, rgba(220, 38, 38, 0.12)); color: var(--danger); }
+.diff-gap { color: var(--muted, inherit); font-style: italic; }

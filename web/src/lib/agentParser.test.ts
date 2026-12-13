@@ -71,8 +71,8 @@ describe('agent file parsing', () => {
 });
 
 describe('agent registry (real .claude/agents files)', () => {
-  it('loads all 18 agents with persona, model and skills, orchestrator first and meta agent last', () => {
-    expect(AGENTS).toHaveLength(18);
+  it('loads all 23 agents with persona, model and skills, orchestrator first and meta agent last', () => {
+    expect(AGENTS).toHaveLength(23);
     expect(AGENTS[0]?.id).toBe('orchestrator');
     expect(AGENTS.at(-1)?.id).toBe('meta-agent');
     for (const a of AGENTS) {

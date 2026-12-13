@@ -71,10 +71,10 @@ describe('AI Experts console with a MOCKED local engine', () => {
     engineState.calls = [];
   });
 
-  it('lists all 18 repository agents and shows device compatibility and model sizes before any download', async () => {
+  it('lists all 23 repository agents and shows device compatibility and model sizes before any download', async () => {
     renderApp('/ai-experts');
     const list = screen.getByRole('complementary', { name: 'Expert agents' });
-    expect(within(list).getAllByRole('listitem')).toHaveLength(18);
+    expect(within(list).getAllByRole('listitem')).toHaveLength(23);
     expect(await screen.findByText('No WebGPU')).toBeInTheDocument();
     expect(screen.getByText(/needs WebGPU, which this browser or device does not provide/)).toBeInTheDocument();
     expect(screen.getAllByText(/2.34 GB/).length).toBeGreaterThan(0);

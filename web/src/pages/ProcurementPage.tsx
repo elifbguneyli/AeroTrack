@@ -12,10 +12,11 @@ import {
 } from '../domain/labels';
 import { isPoOverdue, isSupplierBlocked, lineTotal, poDaysOverdue, poTotal, round2, supplierBlockedMessage, supplierWarning } from '../domain/rules';
 import { addDays } from '../domain/dates';
-import { CONDITION_CODES, PO_STATUSES, PRIORITIES, type PurchaseOrder, type Supplier } from '../domain/types';
+import { CONDITION_CODES, CURRENCY_CODES, type CurrencyCode, PO_STATUSES, PRIORITIES, type PurchaseOrder, type Supplier } from '../domain/types';
 import { editableFields, type TransitionPayload } from '../domain/workflows';
 import type { PurchaseOrderInput } from '../data/repository';
 import { DeleteFlow, type DeleteTarget } from './shared/DeleteFlow';
+import { FxSnapshotView } from './shared/FxRatePanel';
 import { WorkflowActions } from './shared/WorkflowActions';
 import { ActivityList, BackLink, Facts, NotFound } from './shared/detail';
 import { Field, FormModal } from './shared/form';
@@ -47,6 +48,7 @@ function PoForm({ po, onClose, onSaved }: { po?: PurchaseOrder | undefined; onCl
     priority: po?.priority ?? 'ROUTINE',
     orderDate: po?.orderDate ?? today,
     promisedDeliveryDate: po?.promisedDeliveryDate ?? addDays(today, 14),
+    currency: po?.currency ?? 'USD',
     shippingCost: po?.shippingCost !== undefined ? String(po.shippingCost) : '',
     aircraftRef: po?.aircraftRef ?? '',
     notes: po?.notes ?? '',
@@ -75,6 +77,7 @@ function PoForm({ po, onClose, onSaved }: { po?: PurchaseOrder | undefined; onCl
       priority: v.priority as PurchaseOrder['priority'],
       orderDate: v.orderDate,
       promisedDeliveryDate: v.promisedDeliveryDate,
+      currency: v.currency as CurrencyCode,
       shippingCost: num(v.shippingCost),
       aircraftRef: str(v.aircraftRef),
       notes: str(v.notes),
@@ -123,7 +126,9 @@ function PoForm({ po, onClose, onSaved }: { po?: PurchaseOrder | undefined; onCl
         <Field form={form} name="aircraftRef" label="Aircraft reference" hint="Synthetic, e.g. XX-SYN07" disabled={!can('aircraftRef')} />
         <Field form={form} name="orderDate" label="Order date" type="date" required disabled={!can('orderDate')} />
         <Field form={form} name="promisedDeliveryDate" label="Promised delivery date" type="date" required disabled={!can('promisedDeliveryDate')} />
-        <Field form={form} name="shippingCost" label="Shipping cost (USD)" type="number" step="0.01" disabled={!can('shippingCost')} />
+        <Field form={form} name="currency" label="Currency" type="select" required disabled={!can('currency')} options={CURRENCY_CODES.map((c) => ({ value: c, label: c }))}
+          hint="Prices are entered in this currency. For a non-USD order the USD amount is fixed with a rate when the order is submitted." />
+        <Field form={form} name="shippingCost" label={`Shipping cost (${form.values.currency})`} type="number" step="0.01" disabled={!can('shippingCost')} />
         <div className="span-2"><Field form={form} name="notes" label="Notes" type="textarea" disabled={!can('notes')} /></div>
       </div>
 
@@ -146,10 +151,10 @@ function PoForm({ po, onClose, onSaved }: { po?: PurchaseOrder | undefined; onCl
                 <LineInput label="Part number" value={l.partNumber} error={err('partNumber')} onChange={(v) => setLine(i, 'partNumber', v)} required />
                 <LineInput label="Description" value={l.description} error={err('description')} onChange={(v) => setLine(i, 'description', v)} required />
                 <LineInput label="Quantity" type="number" step="1" value={l.quantity} error={err('quantity')} onChange={(v) => setLine(i, 'quantity', v)} required />
-                <LineInput label="Unit price (USD)" type="number" step="0.01" value={l.unitPrice} error={err('unitPrice')} onChange={(v) => setLine(i, 'unitPrice', v)} required />
+                <LineInput label={`Unit price (${form.values.currency})`} type="number" step="0.01" value={l.unitPrice} error={err('unitPrice')} onChange={(v) => setLine(i, 'unitPrice', v)} required />
                 <LineInput label={CONDITION_FIELD_LABEL} hint={CONDITION_HELPER_TEXT} value={l.condition} error={err('condition')} onChange={(v) => setLine(i, 'condition', v)} required
                   select={CONDITION_CODES.map((c) => ({ value: c, label: CONDITION_LABELS[c] }))} />
-                <p className="row-total" aria-label={`Line ${i + 1} total`}>Line total: {fmtMoney(lineTotal({ quantity: Number(l.quantity) || 0, unitPrice: Number(l.unitPrice) || 0 }))}</p>
+                <p className="row-total" aria-label={`Line ${i + 1} total`}>Line total: {fmtMoney(lineTotal({ quantity: Number(l.quantity) || 0, unitPrice: Number(l.unitPrice) || 0 }), form.values.currency)}</p>
               </div>
             </div>
           );
@@ -158,7 +163,7 @@ function PoForm({ po, onClose, onSaved }: { po?: PurchaseOrder | undefined; onCl
           <Plus size={16} aria-hidden="true" /> Add line
         </button>
       </fieldset>
-      <p className="row-total" data-testid="po-total">Order total: {fmtMoney(round2(total))}</p>
+      <p className="row-total" data-testid="po-total">Order total: {fmtMoney(round2(total), form.values.currency)}</p>
     </FormModal>
   );
 }
@@ -270,8 +275,10 @@ function PoDetail({ id }: { id: string }) {
           ['Promised delivery', isPoOverdue(po, today) ? <span key="pd" className="cell-overdue">{po.promisedDeliveryDate} ({poDaysOverdue(po, today)} d overdue)</span> : fmtDate(po.promisedDeliveryDate)],
           ['Original promise', fmtDate(po.originalPromisedDate)],
           ['Actual delivery', fmtDate(po.actualDeliveryDate)],
-          ['Shipping cost', fmtMoney(po.shippingCost)],
-          ['Total', fmtMoney(poTotal(po))],
+          ['Shipping cost', fmtMoney(po.shippingCost, po.currency)],
+          ['Total', fmtMoney(poTotal(po), po.currency)],
+          ['Currency', po.currency],
+          ['Exchange rate snapshot', po.fx ? <FxSnapshotView key="fx" snapshot={po.fx} /> : po.currency !== 'USD' ? 'Fixed when the order is submitted' : undefined],
           ['Aircraft reference', po.aircraftRef],
           ['Cancel reason', po.cancelReason],
           ['Notes', po.notes],
@@ -289,7 +296,7 @@ function PoDetail({ id }: { id: string }) {
             <thead><tr><th scope="col">Part number</th><th scope="col">Description</th><th scope="col" className="num">Qty</th><th scope="col" className="num">Unit price</th><th scope="col">Condition</th><th scope="col" className="num">Line total</th></tr></thead>
             <tbody>
               {po.lines.map((l) => (
-                <tr key={l.id}><td>{l.partNumber}</td><td>{l.description}</td><td className="num">{l.quantity}</td><td className="num">{fmtMoney(l.unitPrice)}</td><td>{CONDITION_LABELS[l.condition]}</td><td className="num">{fmtMoney(lineTotal(l))}</td></tr>
+                <tr key={l.id}><td>{l.partNumber}</td><td>{l.description}</td><td className="num">{l.quantity}</td><td className="num">{fmtMoney(l.unitPrice, po.currency)}</td><td>{CONDITION_LABELS[l.condition]}</td><td className="num">{fmtMoney(lineTotal(l), po.currency)}</td></tr>
               ))}
             </tbody>
           </table>

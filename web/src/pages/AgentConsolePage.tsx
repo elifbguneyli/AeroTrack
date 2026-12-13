@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { FolderOpen, Trash2, Users, UserPlus } from 'lucide-react';
 import { AGENTS, KNOWLEDGE, SKILLS } from '../agents/registry';
+import { ProposeChangePanel } from '../agentChanges/ProposeChangePanel';
 import { LocalAiProvider } from '../ai/LocalAiProvider';
 import { loadChats, loadCustomAgents, saveChats, saveCustomAgents, type StoredChatMessage } from '../ai/localStore';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -131,6 +132,7 @@ function AgentConsole() {
           ) : (
             <AgentChat key={selected.id} agent={selected} history={history} onHistory={(m) => setHistory(selected.id, m)} busy={busy} setBusy={setBusy} />
           )}
+          <ProposeChangePanel busy={busy} setBusy={setBusy} />
         </div>
       </div>
       <ConfirmDialog

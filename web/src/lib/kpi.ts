@@ -29,7 +29,7 @@ export const OPEN_ROS_DEFINITION =
 export const OVERDUE_DEFINITION =
   'POs awaiting delivery (Submitted, Acknowledged, Shipped) with promised date before today, plus shipments past their expected delivery date that are not Delivered/Cancelled and not linked to a PO already counted (ADR-0004 D10).';
 export const SPEND_DEFINITION =
-  'Sum of PO totals (lines + shipping, USD) for POs in Submitted, Acknowledged, Shipped, Received or Closed. Draft and Cancelled are excluded (ADR-0004 D3). Formula: sum(poTotal).';
+  'Sum of PO totals in USD (USD POs at face value; other currencies at the rate fixed at submit) for Submitted, Acknowledged, Shipped, Received or Closed. Draft and Cancelled are excluded (ADR-0004 D3). POs without a stored rate are excluded and counted. Formula: sum(poTotalUsd).';
 export const AVG_TAT_DEFINITION =
   'Mean of (returned date - sent date) in calendar days for repair orders Received back from vendor, 1 decimal (ADR-0004 D6, D11). Shop TAT per vendor is on the Repairs and Suppliers pages.';
 export const OTD_DEFINITION =
@@ -73,15 +73,55 @@ export function overdueDeliveries(db: Db<'purchaseOrders' | 'shipments'>, today:
 }
 
 // -------------------------------------------------------------------- spend
+// Schema v2 (ADR-0011 D8, data-model s11.5): USD figures only. A non-USD record counts at the rate fixed at its
+// commitment point; without a stored snapshot it is excluded and counted, never converted 1:1.
+type PoUsdFields = Pick<PurchaseOrder, 'lines' | 'shippingCost' | 'currency' | 'fx'>;
+type RoUsdFields = Pick<RepairOrder, 'currency' | 'quotedCost' | 'finalCost' | 'quotedFx' | 'finalFx'>;
+
+/** PO total in USD: face value for USD, the snapshot's `amountBase` otherwise, `null` when no rate is stored. */
+export function poTotalUsd(po: PoUsdFields): number | null {
+  if (po.currency === 'USD') return poTotal(po);
+  return po.fx ? po.fx.amountBase : null;
+}
+/** RO final cost in USD: face value for USD, 0 for a zero final cost, `finalFx.amountBase`, else `null`. Never mixes quoted and final. */
+export function roCostUsd(ro: RoUsdFields): number | null {
+  if (ro.finalCost === undefined) return null;
+  if (ro.currency === 'USD' || ro.finalCost === 0) return ro.finalCost;
+  return ro.finalFx ? ro.finalFx.amountBase : null;
+}
+/** RO exposure in USD (approved quote, final cost not yet recorded); after completion use `roCostUsd`. */
+export function roCommittedUsd(ro: RoUsdFields): number | null {
+  if (ro.finalCost !== undefined || ro.quotedCost === undefined) return null;
+  if (ro.currency === 'USD') return ro.quotedCost;
+  return ro.quotedFx ? ro.quotedFx.amountBase : null;
+}
+
+export interface SpendSummary {
+  /** Sum of non-null `poTotalUsd` over SPEND_STATUSES, 2 decimals. */
+  spend: number;
+  /** POs in SPEND_STATUSES with no stored rate: "n POs without a stored rate are not included". */
+  excludedCount: number;
+}
+export function procurementSpendSummary(db: Db<'purchaseOrders'>): SpendSummary {
+  let sum = 0;
+  let excludedCount = 0;
+  for (const p of db.purchaseOrders) {
+    if (!SPEND_STATUSES.includes(p.status)) continue;
+    const usd = poTotalUsd(p);
+    if (usd === null) excludedCount++;
+    else sum += usd;
+  }
+  return { spend: round2(sum), excludedCount };
+}
 export function procurementSpend(db: Db<'purchaseOrders'>): number {
-  return round2(db.purchaseOrders.filter((p) => SPEND_STATUSES.includes(p.status)).reduce((sum, p) => sum + poTotal(p), 0));
+  return procurementSpendSummary(db).spend;
 }
 
 export interface MonthlySpend {
   month: string; // YYYY-MM
   spend: number;
 }
-/** Spend by orderDate month for the 12 months ending with the month of `today` (zero months included). */
+/** Spend by orderDate month for the 12 months ending with the month of `today` (zero months included). USD, see above. */
 export function monthlySpend(db: Db<'purchaseOrders'>, today: IsoDate, months = 12): MonthlySpend[] {
   const y = Number(today.slice(0, 4));
   const m = Number(today.slice(5, 7));
@@ -93,7 +133,9 @@ export function monthlySpend(db: Db<'purchaseOrders'>, today: IsoDate, months = 
   const totals = new Map(keys.map((k) => [k, 0]));
   for (const p of db.purchaseOrders) {
     const k = p.orderDate.slice(0, 7);
-    if (SPEND_STATUSES.includes(p.status) && totals.has(k)) totals.set(k, (totals.get(k) ?? 0) + poTotal(p));
+    if (!SPEND_STATUSES.includes(p.status) || !totals.has(k)) continue;
+    const usd = poTotalUsd(p);
+    if (usd !== null) totals.set(k, (totals.get(k) ?? 0) + usd);
   }
   return keys.map((month) => ({ month, spend: round2(totals.get(month) ?? 0) }));
 }
@@ -238,15 +280,19 @@ export interface DashboardKpis {
   openRos: number;
   overdue: OverdueDeliveries;
   spend: number;
+  /** POs in spend statuses without a stored rate (excluded from `spend`). */
+  spendExcludedCount: number;
   tat: RepairTat;
   otd: OnTimeDelivery;
 }
 export function dashboardKpis(db: KpiData, today: IsoDate): DashboardKpis {
+  const spend = procurementSpendSummary(db);
   return {
     totalPos: totalPurchaseOrders(db),
     openRos: openRepairOrders(db),
     overdue: overdueDeliveries(db, today),
-    spend: procurementSpend(db),
+    spend: spend.spend,
+    spendExcludedCount: spend.excludedCount,
     tat: averageRepairTat(db),
     otd: supplierOnTimeDelivery(db).overall,
   };

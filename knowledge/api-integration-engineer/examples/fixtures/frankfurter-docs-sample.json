@@ -1,0 +1,7 @@
+{
+  "_provenance": "Rows copied from the example for /v2/rates?quotes=usd,gbp on https://frankfurter.dev/ (retrieved 2026-12-12). Documentation sample, not a live capture; re-capture live in Phase 6.",
+  "rows": [
+    { "date": "2026-12-12", "base": "EUR", "quote": "GBP", "rate": 0.83396 },
+    { "date": "2026-12-12", "base": "EUR", "quote": "USD", "rate": 1.0822 }
+  ]
+}

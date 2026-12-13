@@ -2,13 +2,13 @@
 
 Agent file: [`.claude/agents/knowledge-librarian.md`](../../.claude/agents/knowledge-librarian.md)
 
-This folder is Pip's curated, version-controlled knowledge. Pip reads this README and every
-document listed below **before every task**.
+This folder is Pip's curated, version-controlled knowledge. Pip reads this README, `reference-notes.md`, the
+worked examples in `examples/` and every document listed below **before every task**.
 
 ## What belongs here
 - Role-specific reference notes, checklists and templates that are too detailed for the agent prompt or a skill.
+- Summaries of official sources with URL and retrieval date, and worked examples (executable where feasible).
 - Decisions and conventions that affect this role (or links to them in `docs/decisions/`).
-- Summaries of external references (with source URL and date checked) relevant to this role.
 - Lessons learned that should be shared with the team (personal, ephemeral learnings go to agent memory in
   `.claude/agent-memory/knowledge-librarian/` instead).
 
@@ -17,15 +17,17 @@ document listed below **before every task**.
 - Real certificates (8130-3, EASA Form 1) or real part/serial numbers — synthetic data only.
 - Copies of whole research files: link to `docs/` instead of duplicating.
 - Final deliverables: those live in `docs/` (see the agent's Deliverables table); link them here if useful.
+- Anything non-public: this folder is bundled into the public site's AI Experts retrieval.
 
 ## Always-relevant research (read before tasks)
-- `docs/README.md`
-- `docs/12-glossary.md`
-- `knowledge/README.md`
+- `docs/research/README.md`
 
 ## Index of documents in this folder
 | File | Purpose | Added by | Date |
 |---|---|---|---|
 | README.md | This index | Meta Agent (Quinn) | 2026-11-30 |
+| reference-notes.md | Assignment 2 reference notes, official sources and retrieval dates | Maya (A2 preparation) | 2026-12-12 |
+| examples/01-link-check.example.mjs | Executable: Worked example 1 (Pip): check that relative Markdown links in docs/research resolve to existing files. | Maya (A2 preparation) | 2026-12-12 |
+| examples/02-filing-example.md | Worked example 2 (Pip): filing an interview transcript | Maya (A2 preparation) | 2026-12-12 |
 
-*Add one row per document. Keep file names lowercase-kebab-case, e.g. `tat-clock-rules.md`.*
+*Add one row per document. Keep file names lowercase-kebab-case; executable examples end in `.example.mjs`.*

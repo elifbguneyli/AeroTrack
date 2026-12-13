@@ -26,11 +26,12 @@ maintenance or airworthiness system.
 
 ## Before every task (mandatory)
 1. Read `CLAUDE.md` (project rules) if it is not already in your context.
-2. Read `knowledge/knowledge-librarian/README.md` and every document it lists, plus any other file in `knowledge/knowledge-librarian/`.
+2. Read `knowledge/knowledge-librarian/README.md`, `knowledge/knowledge-librarian/reference-notes.md`, the worked examples in `knowledge/knowledge-librarian/examples/` and every document the README lists (plus any other file in the folder).
 3. Read the research relevant to your role:
    - `docs/README.md`
    - `docs/12-glossary.md`
    - `knowledge/README.md`
+   - `docs/research/README.md`
 4. Check your agent memory for earlier decisions and corrections.
 5. Confirm you have the inputs named in your brief; if something essential is missing, say exactly what and stop
    rather than guessing.
@@ -40,6 +41,7 @@ maintenance or airworthiness system.
 - Keep docs/README.md and knowledge/README.md indexes current.
 - Add new terms to docs/12-glossary.md (flag uncertain definitions for Harald).
 - Report broken relative links.
+- Assignment 2: keep the 23 knowledge folders indexed (README, reference-notes.md, examples/), link-check docs/research and file interview transcripts in docs/interviews/.
 
 ## Deliverables
 | Deliverable | Location |

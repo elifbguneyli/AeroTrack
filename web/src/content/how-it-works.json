@@ -1,0 +1,21 @@
+{
+  "title": "How AeroTrack works",
+  "intro": "AeroTrack is an educational prototype for aviation procurement, repair and logistics tracking. It uses synthetic data only.",
+  "sections": [
+    {
+      "heading": "Architecture in brief",
+      "body": "AeroTrack runs as a web app in your browser. A local Gemma 4 model runs on your own device for the AI Experts. Netlify Functions handle the server-side steps. Supabase provides sign-in. Frankfurter provides exchange rates. The app can be installed as a PWA and keeps a basic offline page."
+    },
+    {
+      "heading": "How a change is made",
+      "body": "A super_admin asks the Agent Console for a small change. The local AI proposes an edit and the console shows the exact diff. A super_admin approves it. A GitHub pull request is opened. Required checks must pass before the merge. Netlify then redeploys the site."
+    },
+    {
+      "heading": "Educational prototype",
+      "body": "AeroTrack is not a maintenance, customs or export-control system. It does not issue certificates or make safety decisions. Do not use it for operational work. All part numbers, companies and documents are synthetic."
+    }
+  ],
+  "releaseNotes": [
+    { "date": "2026-12-13", "text": "Added the How it works page." }
+  ]
+}

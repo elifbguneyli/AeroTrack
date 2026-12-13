@@ -20,6 +20,7 @@ import { editableFields } from '../domain/workflows';
 import type { RepairOrderInput } from '../data/repository';
 import { BER_THRESHOLD_PERCENT } from '../domain/constants';
 import { DeleteFlow, type DeleteTarget } from './shared/DeleteFlow';
+import { FxSnapshotView } from './shared/FxRatePanel';
 import { WorkflowActions } from './shared/WorkflowActions';
 import { ActivityList, BackLink, Facts, NotFound } from './shared/detail';
 import { Field, FormModal } from './shared/form';
@@ -221,9 +222,12 @@ function RoDetail({ id }: { id: string }) {
       <section className="card section" aria-labelledby="ro-cost">
         <h2 id="ro-cost">Costs and turnaround</h2>
         <Facts items={[
-          ['Estimated cost', fmtMoney(ro.estimatedCost)],
-          ['Quoted cost', fmtMoney(ro.quotedCost)],
-          ['Final cost', fmtMoney(ro.finalCost)],
+          ['Currency', ro.currency],
+          ['Estimated cost', fmtMoney(ro.estimatedCost, ro.currency)],
+          ['Quoted cost', fmtMoney(ro.quotedCost, ro.currency)],
+          ['Final cost', fmtMoney(ro.finalCost, ro.currency)],
+          ['Quote exchange rate snapshot', ro.quotedFx ? <FxSnapshotView key="qfx" snapshot={ro.quotedFx} /> : undefined],
+          ['Final exchange rate snapshot', ro.finalFx ? <FxSnapshotView key="ffx" snapshot={ro.finalFx} /> : undefined],
           ['Shop TAT', shop !== undefined ? `${shop} days (vendor received to completed)` : undefined],
           ['Shop TAT excl. customer delay', shopTatExclDelayDays(ro) !== undefined ? `${shopTatExclDelayDays(ro)} days (customer delay ${customerDelayDays(ro) ?? 0} d)` : undefined],
           ['Total TAT', total ? `${total.days} days (from ${total.from === 'removal' ? 'removal' : 'sent'})` : undefined],

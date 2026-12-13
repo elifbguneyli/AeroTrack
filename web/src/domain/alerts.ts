@@ -4,6 +4,7 @@
  */
 import { daysBetween, addDays } from './dates';
 import { QUOTE_PENDING_DAYS, RO_CRITICAL_DAYS_LATE } from './constants';
+import { holidayWarnings, type HolidayAdvisories, type HolidayCheck, type HolidayData } from './holidays';
 import {
   customsHoldDays,
   isCustomsHoldCritical,
@@ -11,6 +12,7 @@ import {
   isPoUpcoming,
   isQuotePending,
   isRoDelayed,
+  isRoOpen,
   isRoUpcoming,
   isShipmentOverdue,
   isShipmentUpcoming,
@@ -18,7 +20,7 @@ import {
   roDaysLate,
   shipmentDaysOverdue,
 } from './rules';
-import type { Alert, AlertSeverity, DbData, IsoDate } from './types';
+import type { Alert, AlertSeverity, CountryCode, DbData, DbSettings, IsoDate } from './types';
 
 const SEVERITY_ORDER: Record<AlertSeverity, number> = { CRITICAL: 0, WARNING: 1, INFO: 2 };
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -146,4 +148,54 @@ export function computeAlerts(db: Pick<DbData, 'purchaseOrders' | 'repairOrders'
       a.dueDate.localeCompare(b.dueDate) ||
       a.id.localeCompare(b.id),
   );
+}
+
+/**
+ * Holiday advisories (ADR-0011 D6, OD-6), derived on read from stored inputs plus the holiday cache; never stored and
+ * kept apart from `computeAlerts` and from recorded delay reasons. Pure: `data` is whatever the integration layer holds.
+ * Countries: PO promised date -> supplier country and `settings.homeCountry` (receiving side); RO expected completion ->
+ * vendor country; shipment ship date -> origin country, expected delivery -> destination country, each falling back to
+ * `homeCountry` on the home side of the movement (INBOUND destination, OUTBOUND origin). Closed records are skipped.
+ */
+export function computeHolidayAdvisories(
+  db: Pick<DbData, 'suppliers' | 'purchaseOrders' | 'repairOrders' | 'shipments'>,
+  settings: DbSettings | undefined,
+  data: HolidayData,
+  today: IsoDate,
+): HolidayAdvisories {
+  const home = settings?.homeCountry;
+  const countryOf = (supplierId: string): CountryCode | undefined => db.suppliers.find((s) => s.id === supplierId)?.country;
+  const checks: HolidayCheck[] = [];
+  for (const po of db.purchaseOrders) {
+    if (po.status === 'RECEIVED' || po.status === 'CLOSED' || po.status === 'CANCELLED') continue;
+    const base = { entity: 'PURCHASE_ORDER' as const, entityId: po.id, entityLabel: po.number, field: 'promisedDeliveryDate' as const, date: po.promisedDeliveryDate, priority: po.priority };
+    const sup = countryOf(po.supplierId);
+    if (sup) checks.push({ ...base, country: sup });
+    if (home && home !== sup) checks.push({ ...base, country: home });
+  }
+  for (const ro of db.repairOrders) {
+    if (!isRoOpen(ro) || ro.status === 'COMPLETED') continue;
+    const country = countryOf(ro.vendorId);
+    if (country) {
+      checks.push({
+        entity: 'REPAIR_ORDER',
+        entityId: ro.id,
+        entityLabel: ro.number,
+        field: 'expectedCompletionDate',
+        date: ro.expectedCompletionDate,
+        country,
+        priority: ro.priority,
+        ...(ro.sentDate ? { windowStart: ro.sentDate } : {}),
+      });
+    }
+  }
+  for (const s of db.shipments) {
+    if (s.status === 'DELIVERED' || s.status === 'CANCELLED') continue;
+    const origin = s.originCountry ?? (s.direction === 'OUTBOUND' ? home : undefined);
+    const destination = s.destinationCountry ?? (s.direction === 'INBOUND' ? home : undefined);
+    const base = { entity: 'SHIPMENT' as const, entityId: s.id, entityLabel: s.number };
+    if (origin) checks.push({ ...base, field: 'shipDate', date: s.shipDate, country: origin });
+    if (destination) checks.push({ ...base, field: 'expectedDeliveryDate', date: s.expectedDeliveryDate, country: destination, windowStart: s.shipDate });
+  }
+  return holidayWarnings(checks, data, today);
 }

@@ -49,6 +49,12 @@ this project's test sandbox**, because the headless browser has no WebGPU adapte
 the fallback model (docs/test-report.md). Run the Gemma path once on a WebGPU laptop before relying on it
 `[NEEDS VERIFICATION]`.
 
+**Update 2026-12-12 (owner report):** the project owner has run Gemma 4 E2B successfully in their own Chrome
+browser: they chatted with existing agents and generated a new agent ("Alex") with it `[REPORTED]` (owner
+observation; no screenshot is filed in the repository yet). The sandbox result above only shows that *this test
+environment* lacks WebGPU; it is not evidence that Gemma does not work. Filing a screenshot or short recording as
+Assignment 2 evidence would upgrade this to `[VERIFIED]`.
+
 ## 3. Architecture (as built)
 
 ```mermaid

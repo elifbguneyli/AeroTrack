@@ -5,6 +5,7 @@ import { BlockedError, NotFoundError, StorageError, TransitionError, ValidationE
 import { generateSeed } from './seed';
 import { loadState } from './persistence';
 import type { SupplierInput, PurchaseOrderInput, RepairOrderInput, ShipmentInput, SparePartInput } from './repository';
+import { SCHEMA_VERSION } from '../domain/types';
 
 const TODAY = '2026-11-30';
 const NOW = '2026-11-30T10:00:00.000Z';
@@ -38,7 +39,7 @@ describe('persistence', () => {
     expect(store.getNotice()).toBeNull();
     const second = createStore({ storage, today: () => TODAY, now: () => NOW });
     expect(second.getSnapshot()).toEqual(store.getSnapshot());
-    expect(JSON.parse(raw as string).schemaVersion).toBe(1);
+    expect(JSON.parse(raw as string).schemaVersion).toBe(SCHEMA_VERSION);
   });
 
   it('writes survive a reload', async () => {
@@ -52,7 +53,6 @@ describe('persistence', () => {
     ['invalid JSON', '{not json'],
     ['non-object', '[1,2]'],
     ['missing schemaVersion', JSON.stringify({ suppliers: [] })],
-    ['future schemaVersion', JSON.stringify({ ...generateSeed(TODAY), schemaVersion: 99 })],
     ['missing collection', JSON.stringify({ ...generateSeed(TODAY), shipments: undefined })],
   ])('corruption (%s): backs up raw, reseeds, sets notice', (_n, raw) => {
     const storage = createMemoryStorage({ [STORAGE_KEYS.db]: raw });

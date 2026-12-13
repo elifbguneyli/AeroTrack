@@ -37,12 +37,13 @@ const QWEN_SIDE_FILES = 7_031_673 + 7_849 + 678 + 242;
 export const QWEN_DTYPE = { webgpu: 'q4f16', wasm: 'q8' } as const;
 
 /**
- * LiteRT-LM WASM runtime: the library's official CDN default, pinned to the installed version (4 variants, ~120 MB,
- * are not self-hosted to keep the Netlify deploy small; see docs/local-ai-architecture.md and security review S-10).
- * The ONNX Runtime used by the fallback is self-hosted (bundled by Vite).
+ * LiteRT-LM WASM runtime, self-hosted on our own origin (ADR-0014 §1, closes A2-S-03 when deployed). The build step
+ * web/scripts/copy-litert-runtime.mjs copies all four variants from node_modules into dist/litert/<version>/ and
+ * checks each file against web/src/ai/litert-runtime.lock.json. The version in the path keeps long-lived caching safe.
+ * The ONNX Runtime used by the fallback is self-hosted too (bundled by Vite).
  */
 export const LITERT_VERSION = '0.20.0';
-export const LITERT_WASM_BASE = `https://cdn.jsdelivr.net/npm/@litert-lm/core@${LITERT_VERSION}/wasm/`;
+export const LITERT_WASM_BASE = `/litert/${LITERT_VERSION}/`;
 
 export const MODELS: Record<ModelId, ModelInfo> = {
   'gemma-4-e2b': {

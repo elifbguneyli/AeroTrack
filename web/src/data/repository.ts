@@ -4,6 +4,7 @@ import type {
   Alert,
   BaseRecord,
   CollectionName,
+  CurrencyCode,
   DbState,
   EntityOf,
   IsoDate,
@@ -19,16 +20,19 @@ import type { StoreNotice } from './persistence';
 
 type Base = keyof BaseRecord;
 /** Fields owned by workflow actions: ignored on create, rejected on update. */
-export type PoOwned = 'status' | 'currency' | 'originalPromisedDate' | 'actualDeliveryDate' | 'submittedAt' | 'acknowledgedAt' | 'shippedAt' | 'receivedAt' | 'closedAt' | 'cancelledAt' | 'cancelReason';
-export type RoOwned = 'status' | 'sentDate' | 'vendorReceivedDate' | 'quoteReceivedDate' | 'quoteApprovedDate' | 'completedDate' | 'returnedDate' | 'closedDate' | 'closeReason' | 'quotedCost' | 'finalCost' | 'outcome';
+export type PoOwned = 'status' | 'fx' | 'originalPromisedDate' | 'actualDeliveryDate' | 'submittedAt' | 'acknowledgedAt' | 'shippedAt' | 'receivedAt' | 'closedAt' | 'cancelledAt' | 'cancelReason';
+export type RoOwned = 'status' | 'quotedFx' | 'finalFx' | 'sentDate' | 'vendorReceivedDate' | 'quoteReceivedDate' | 'quoteApprovedDate' | 'completedDate' | 'returnedDate' | 'closedDate' | 'closeReason' | 'quotedCost' | 'finalCost' | 'outcome';
 export type ShipmentOwned = 'status' | 'customsStatus' | 'customsHoldReason' | 'actualDeliveryDate' | 'shippedAt' | 'arrivedAt' | 'customsHeldAt' | 'customsReleasedAt' | 'exceptionAt' | 'exceptionNote' | 'cancelledAt' | 'cancelReason';
 
 export type SupplierInput = Omit<Supplier, Base | 'number'>;
-export type PurchaseOrderInput = Omit<PurchaseOrder, Base | 'number' | PoOwned | 'lines'> & {
+export type PurchaseOrderInput = Omit<PurchaseOrder, Base | 'number' | PoOwned | 'lines' | 'currency'> & {
   lines: (Omit<PurchaseOrderLine, 'id'> & { id?: string })[];
+  /** Defaults to USD. Editable in DRAFT only. */
+  currency?: CurrencyCode;
 };
 export type SparePartInput = Omit<SparePart, Base | 'documents'> & { documents: (Omit<PartDocument, 'id'> & { id?: string })[] };
-export type RepairOrderInput = Omit<RepairOrder, Base | 'number' | RoOwned>;
+/** `currency` defaults to USD and is fixed once a quote is recorded; `estimatedCost` is in that currency. */
+export type RepairOrderInput = Omit<RepairOrder, Base | 'number' | RoOwned | 'currency'> & { currency?: CurrencyCode };
 export type ShipmentInput = Omit<Shipment, Base | 'number' | ShipmentOwned>;
 
 export interface InputTypes {

@@ -3,13 +3,16 @@ import { TransitionError } from '../../data/errors';
 import { useStore, useToday } from '../../hooks';
 import { COMPLETE_OUTCOMES } from '../../domain/rules';
 import { REPAIR_OUTCOME_LABELS, OUTCOME_FIELD_LABEL, VERIFICATION_HINT } from '../../domain/labels';
-import type { PurchaseOrder, RepairOrder, Shipment, Supplier, ShipmentStatus } from '../../domain/types';
+import { CURRENCY_CODES, type CurrencyCode, type PurchaseOrder, type RepairOrder, type Shipment, type Supplier, type ShipmentStatus } from '../../domain/types';
+import type { FxCandidate } from '../../domain/money';
 import { availableActions, type ActionInfo, type PayloadField, type TransitionEntityType, type TransitionPayload } from '../../domain/workflows';
+import { FormField } from '../../components/FormField';
 import { Modal } from '../../components/Modal';
 import { useToast } from '../../components/useToast';
 import { Field } from './form';
 import { useForm, type FormValues } from './formState';
 import { errMsg, num, options, str } from './format';
+import { FxRatePanel } from './FxRatePanel';
 
 type Entity = PurchaseOrder | RepairOrder | Shipment;
 
@@ -88,7 +91,7 @@ export function WorkflowActions({ kind, entity, supplier }: Props) {
   };
 
   const click = async (a: ActionInfo) => {
-    if (a.requires.length === 0 && a.optional.length === 0 && !a.destructive) {
+    if (a.requires.length === 0 && a.optional.length === 0 && !a.destructive && !a.needsFx) {
       try {
         await run(a, {});
       } catch (e) {
@@ -120,19 +123,30 @@ export function WorkflowActions({ kind, entity, supplier }: Props) {
   );
 }
 
-function ActionDialog({ action, entity, run, onClose }: {
+function ActionDialog({ action, kind, entity, run, onClose }: {
   action: ActionInfo; kind: TransitionEntityType; entity: Entity; run: (a: ActionInfo, p: TransitionPayload) => Promise<void>; onClose: () => void;
 }) {
   const today = useToday();
   const form = useForm<FormValues>(initialFor(action, entity, today));
   const [error, setError] = useState<string | null>(null);
+  const [fx, setFx] = useState<FxCandidate | null>(null);
+  // The quote step may set the RO currency, only while no quote is recorded yet (domain rule).
+  const canSetCurrency = kind === 'REPAIR_ORDER' && action.event === 'record_quote' && (entity as RepairOrder).quotedCost === undefined;
+  const [currency, setCurrency] = useState<CurrencyCode>((entity as RepairOrder).currency ?? 'USD');
   const fields = [...action.requires, ...action.optional];
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
     try {
-      await run(action, buildPayload(action, form.values));
+      if (action.needsFx && !fx) {
+        setError('Get the ECB rate, or enter a manual rate with a reason, before confirming.');
+        return;
+      }
+      const payload = buildPayload(action, form.values);
+      if (canSetCurrency) payload.currency = currency;
+      if (action.needsFx && fx) payload.fx = fx;
+      await run(action, payload);
       onClose();
     } catch (err) {
       if (err instanceof TransitionError) {
@@ -144,7 +158,8 @@ function ActionDialog({ action, entity, run, onClose }: {
 
   const fieldEl = (f: PayloadField) => {
     const req = action.requires.includes(f);
-    const label = f === 'date' ? (DATE_LABELS[action.event] ?? 'Date') : FIELD_LABELS[f];
+    const cur = f === 'quotedCost' ? currency : f === 'finalCost' ? ((entity as RepairOrder).currency ?? 'USD') : 'USD';
+    const label = f === 'date' ? (DATE_LABELS[action.event] ?? 'Date') : f === 'quotedCost' || f === 'finalCost' ? FIELD_LABELS[f].replace('USD', cur) : FIELD_LABELS[f];
     switch (f) {
       case 'date':
       case 'promisedDeliveryDate':
@@ -184,7 +199,17 @@ function ActionDialog({ action, entity, run, onClose }: {
     >
       <form id={`wf-${action.event}`} noValidate onSubmit={(e) => void submit(e)}>
         {error && <div className="form-error" role="alert"><p>{error}</p></div>}
+        {canSetCurrency && (
+          <FormField label="Quote currency">
+            {(p) => (
+              <select {...p} className="select" value={currency} onChange={(e) => setCurrency(e.target.value as CurrencyCode)}>
+                {CURRENCY_CODES.map((c) => <option key={c} value={c}>{c}</option>)}
+              </select>
+            )}
+          </FormField>
+        )}
         {fields.map(fieldEl)}
+        {action.needsFx && action.fxCurrency && <FxRatePanel currency={action.fxCurrency} onChange={setFx} />}
       </form>
     </Modal>
   );

@@ -70,6 +70,17 @@ const LOCAL_AI: Resource[] = [
   { title: 'WebGPU browser support', description: 'Current WebGPU support by browser and platform.', href: 'https://caniuse.com/webgpu' },
 ];
 
+// Assignment 2 sources (URLs from docs/research/a2-*.md).
+const A2_SOURCES: Resource[] = [
+  { title: 'Frankfurter', description: 'Free exchange-rate API used for currency conversion.', href: 'https://frankfurter.dev/' },
+  { title: 'Supabase Auth docs', description: 'Email and password sign-in and roles.', href: 'https://supabase.com/docs/guides/auth/passwords' },
+  { title: 'Netlify Functions docs', description: 'Server-side functions that run with the site.', href: 'https://docs.netlify.com/build/functions/get-started/' },
+  { title: 'vite-plugin-pwa guide', description: 'Service worker and manifest generation for the PWA.', href: 'https://vite-pwa-org.netlify.app/guide/' },
+  { title: 'web.dev web app manifest', description: 'Web app manifest basics for installable apps.', href: 'https://web.dev/learn/pwa/web-app-manifest' },
+  { title: 'GitHub REST API: pull requests', description: 'Used to open pull requests for approved changes.', href: 'https://docs.github.com/en/rest/pulls/pulls' },
+  { title: 'LiteRT-LM Web API (Gemma)', description: 'Runs the local Gemma model in the browser.', href: 'https://developers.google.com/edge/litert-lm/js' },
+];
+
 const ASSIGNMENT: Resource[] = [
   { title: 'Assignment guide', description: 'The brief and guidance for this educational project.', href: 'https://claude.ai/artifact/NTCut33EUofio3qY7ZNCXQ' },
 ];
@@ -116,6 +127,7 @@ export default function ResourcesPage() {
         </li>
       </Section>
       <Section id="res-local-ai" title="Local AI models and research" items={LOCAL_AI} />
+      <Section id="res-a2" title="Assignment 2 sources" items={A2_SOURCES} />
       <Section id="res-assignment" title="Assignment guide" items={ASSIGNMENT} />
     </>
   );

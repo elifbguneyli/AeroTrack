@@ -106,7 +106,7 @@ textarea.input { padding: var(--space-2) var(--space-3); min-height: 80px; }
 .table-toolbar .search svg { position: absolute; left: var(--space-3); bottom: 11px; color: var(--text-muted); pointer-events: none; }
 .table-toolbar .search .input { padding-left: 34px; width: 100%; }
 .table-filter { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-xs); color: var(--text-muted); }
-.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.table-wrap { position: relative; overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
 .data-table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
 .data-table th, .data-table td { padding: 0 var(--space-3); height: var(--row-h); text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
 .data-table th { background: var(--surface-2); font-weight: var(--fw-semibold); }

@@ -1,6 +1,6 @@
 # ADR-0002: Persistence — localStorage repository in v1, Supabase deferred to v2
 
-Status: Proposed
+Status: Proposed — **Auth part superseded by [ADR-0008](ADR-0008-auth-roles-mfa-and-previews.md)** (2026-12-13); the localStorage decision for business data remains in force
 Date: 2026-11-30   Deciders: Viktor (Software Architect); constraint from Maya (Orchestrator); Zara to review (T8)
 
 ## Context

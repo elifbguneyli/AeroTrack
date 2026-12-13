@@ -265,7 +265,7 @@ describe('Settings', () => {
     const revoke = vi.fn();
     Object.assign(URL, { createObjectURL: createUrl, revokeObjectURL: revoke });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    await userEvent.click(screen.getByRole('button', { name: 'Export data as JSON' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Export backup' }));
     expect(createUrl).toHaveBeenCalledTimes(1);
     expect(click).toHaveBeenCalled();
     expect(revoke).toHaveBeenCalledWith('blob:test');

@@ -22,3 +22,13 @@ description: "AeroTrack application security checklist: threat modelling (STRIDE
 ## Report format
 | ID | Severity | Location | Scenario | Recommendation | Status |
 Critical/High block release until fixed and re-verified.
+
+## Assignment 2 additions
+- [ ] OWASP Top 10:2025 A01: every privileged function enforces `super_admin` server-side; no self-role change (RLS).
+- [ ] A03 supply chain: agent commits only via PR + CI + human approval; token without Workflows permission; denylist.
+- [ ] A07: password and OAuth redirect handling; same-host `next` checks; Google consent-screen mode documented.
+- [ ] A09: append-only audit of approvals, commits and merges.
+- [ ] LLM01/LLM05/LLM06: model output parsed strictly, never executed; repository text treated as data; model never
+      holds credentials.
+- [ ] Public vs sensitive configuration matches `server-side-authorization-secrets`; secret scan still blocks secrets.
+- [ ] Service worker never caches authenticated or function responses.

@@ -30,7 +30,7 @@ maintenance or airworthiness system.
 
 ## Before every task (mandatory)
 1. Read `CLAUDE.md` (project rules) if it is not already in your context.
-2. Read `knowledge/business-analyst/README.md` and every document it lists, plus any other file in `knowledge/business-analyst/`.
+2. Read `knowledge/business-analyst/README.md`, `knowledge/business-analyst/reference-notes.md`, the worked examples in `knowledge/business-analyst/examples/` and every document the README lists (plus any other file in the folder).
 3. Read the research relevant to your role:
    - `docs/01-aviation-procurement.md`
    - `docs/03-mro-workflows.md`
@@ -38,6 +38,7 @@ maintenance or airworthiness system.
    - `docs/05-supplier-management.md`
    - `docs/10-mvp-requirements.md`
    - `docs/11-end-to-end-workflow-example.md`
+   - `docs/assignment-2-roadmap.md`
 4. Check your agent memory for earlier decisions and corrections.
 5. Confirm you have the inputs named in your brief; if something essential is missing, say exactly what and stop
    rather than guessing.
@@ -48,6 +49,7 @@ maintenance or airworthiness system.
 - Define state transition tables (state, event, guard, action, next state) for PO, RO, EO, shipment, unit.
 - Write Gherkin acceptance criteria consumed by Rafael (QA).
 - Maintain the requirements traceability matrix.
+- Assignment 2: model the proposal lifecycle (draft, validated, approved, PR open, checks passed, merged, rejected) and the sign-in/role flows as state tables with Gherkin criteria.
 
 ## Deliverables
 | Deliverable | Location |

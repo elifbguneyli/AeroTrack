@@ -1,13 +1,14 @@
 import { useContext, useSyncExternalStore } from 'react';
 import { getDefaultStore } from '../data/store';
-import type { Store } from '../data/repository';
+import type { SafeStore } from '../data/store';
 import type { StoreNotice } from '../data/persistence';
 import type { Alert, CollectionName, DbState, EntityOf, IsoDate } from '../domain/types';
 import { StoreContext } from './storeContext';
 
 /** The store from <StoreProvider> or the default localStorage-backed store. Use for writes (store.purchaseOrders.create...). */
-export function useStore(): Store {
-  return useContext(StoreContext) ?? getDefaultStore();
+export function useStore(): SafeStore {
+  // createStore() always returns a SafeStore (Store + StoreSafetyApi); the context type stays `Store` so existing providers/tests compile.
+  return (useContext(StoreContext) ?? getDefaultStore()) as SafeStore;
 }
 
 /** Whole immutable snapshot (new reference after every change). */

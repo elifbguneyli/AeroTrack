@@ -1,0 +1,67 @@
+name: path-policy
+
+# Required check for agent pull requests (ADR-0012 §3, §9; A2-S-01). It classifies the REAL file list of the PR with the
+# policy module of the BASE branch. It never checks out or runs the PR head: the pull_request event runs with a
+# read-only token, the checkout below is the base commit, and nothing from the PR is executed.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  path-policy:
+    runs-on: ubuntu-latest
+    steps:
+      # Same action SHAs as ci.yml (A2-S-16).
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Classify the pull request files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          node --input-type=module - <<'EOF_SCRIPT'
+          import { existsSync } from 'node:fs';
+          import { pathToFileURL } from 'node:url';
+          const fail = (m) => { console.error(`path-policy: ${m}`); process.exit(1); };
+          const policyFile = 'web/shared/agentPolicy.mjs';
+          if (!existsSync(policyFile)) {
+            if (process.env.HEAD_REF.startsWith('agent/')) fail('base branch has no policy module; agent branches cannot be checked');
+            console.log('path-policy: base branch has no policy module yet (bootstrap pull request); nothing to enforce.');
+            process.exit(0);
+          }
+          const { classifyPrFiles } = await import(pathToFileURL(`${process.cwd()}/${policyFile}`).href);
+          const { REPO, PR_NUMBER, CHANGED_FILES, HEAD_REF, HEAD_REPO, GH_TOKEN } = process.env;
+          const files = [];
+          for (let page = 1; page <= 30; page++) {
+            const res = await fetch(`https://api.github.com/repos/${REPO}/pulls/${PR_NUMBER}/files?per_page=100&page=${page}`, {
+              headers: { authorization: `Bearer ${GH_TOKEN}`, accept: 'application/vnd.github+json', 'x-github-api-version': '2022-11-28' },
+            });
+            if (!res.ok) fail(`file list request failed (HTTP ${res.status})`);
+            const batch = await res.json();
+            files.push(...batch);
+            if (batch.length < 100) break;
+          }
+          if (files.length !== Number(CHANGED_FILES) || files.length >= 3000) fail(`file list incomplete (${files.length} of ${CHANGED_FILES}); owner must review on GitHub`);
+          const { cls, files: classified } = classifyPrFiles(files);
+          for (const f of classified) console.log(`${f.cls.padEnd(2)} ${f.status} ${f.filename}`);
+          console.log(`path-policy: pull request class ${cls}`);
+          if (HEAD_REF.startsWith('agent/app-')) {
+            if (HEAD_REPO !== REPO) fail('agent/app-* branch from a fork');
+            if (!['A', 'A+'].includes(cls) || files.some((f) => f.status !== 'modified')) fail('app proposals may only modify Class A / A+ files');
+          } else if (HEAD_REF.startsWith('agent/') && cls === 'C') {
+            fail('Class C files in an agent branch: owner must merge on GitHub after reading the diff');
+          }
+          EOF_SCRIPT

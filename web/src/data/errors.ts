@@ -1,4 +1,5 @@
 import type { DeleteGuard } from '../domain/rules';
+import type { FxReasonCode } from '../domain/money';
 import type { TransitionErrorCode } from '../domain/workflows';
 import type { FieldErrors } from '../domain/validation';
 
@@ -15,11 +16,14 @@ export class ValidationError extends Error {
 export class TransitionError extends Error {
   readonly code: TransitionErrorCode;
   readonly fieldErrors: FieldErrors | undefined;
-  constructor(code: TransitionErrorCode, message: string, fieldErrors?: FieldErrors) {
+  /** Stable machine code for an exchange-rate failure (FX_RATE_UNAVAILABLE, FX_RATE_STALE, ...), else undefined. */
+  readonly reasonCode: FxReasonCode | undefined;
+  constructor(code: TransitionErrorCode, message: string, fieldErrors?: FieldErrors, reasonCode?: FxReasonCode) {
     super(message);
     this.name = 'TransitionError';
     this.code = code;
     this.fieldErrors = fieldErrors;
+    this.reasonCode = reasonCode;
   }
 }
 /** delete blocked by referential rules (V1-BR-61/62). */

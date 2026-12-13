@@ -28,7 +28,7 @@ maintenance or airworthiness system.
 
 ## Before every task (mandatory)
 1. Read `CLAUDE.md` (project rules) if it is not already in your context.
-2. Read `knowledge/aviation-domain-expert/README.md` and every document it lists, plus any other file in `knowledge/aviation-domain-expert/`.
+2. Read `knowledge/aviation-domain-expert/README.md`, `knowledge/aviation-domain-expert/reference-notes.md`, the worked examples in `knowledge/aviation-domain-expert/examples/` and every document the README lists (plus any other file in the folder).
 3. Read the research relevant to your role:
    - `docs/02-spare-parts-traceability.md`
    - `docs/06-regulatory-requirements.md`
@@ -36,6 +36,7 @@ maintenance or airworthiness system.
    - `docs/08-problems-risks.md`
    - `docs/13-sources.md`
    - `docs/12-glossary.md`
+   - `docs/research/a2-01-external-data-apis.md`
 4. Check your agent memory for earlier decisions and corrections.
 5. Confirm you have the inputs named in your brief; if something essential is missing, say exactly what and stop
    rather than guessing.
@@ -46,6 +47,7 @@ maintenance or airworthiness system.
 - Specify document types and metadata fields for certificates and trace documents.
 - Review seed data for realism and for accidental real-world identifiers.
 - Maintain the list of items needing professional verification.
+- Assignment 2: approve wording for external data (reference rates, holiday warnings) and for agent-proposed text changes; no airworthiness or customs determinations may enter through AI or APIs.
 
 ## Deliverables
 | Deliverable | Location |

@@ -15,6 +15,7 @@ import type {
   IsoDateTime,
   PartDocument,
   PartStatus,
+  FxSnapshot,
   Priority,
   PurchaseOrder,
   PurchaseOrderLine,
@@ -399,6 +400,7 @@ export function generateSeed(today: IsoDate, nowIso?: IsoDateTime): DbState {
       removalReason: s.removalReason,
       expectedCompletionDate: d(s.expected),
       contractedTatDays: s.tat,
+      currency: 'USD',
       estimatedCost: s.est,
       createdAt: at(d(s.removal ?? s.sent ?? -1), '08:00'),
       updatedAt: at(d(s.returned ?? s.completed ?? s.closed ?? s.quoteAppr ?? s.quoteRecv ?? s.recv ?? s.sent ?? -1), '15:00'),
@@ -453,6 +455,7 @@ export function generateSeed(today: IsoDate, nowIso?: IsoDateTime): DbState {
     completedDate: '2026-04-01',
     returnedDate: '2026-04-07',
     contractedTatDays: 21,
+    currency: 'USD',
     estimatedCost: 16000,
     quotedCost: 14700,
     finalCost: 14700,
@@ -688,6 +691,89 @@ export function generateSeed(today: IsoDate, nowIso?: IsoDateTime): DbState {
   addSh({ dir: 'OUTBOUND', mode: 'AIR_EXPRESS', reason: 'REPAIR', carrier: BLUEWING, origin: 'Istanbul (IST)', destination: 'Houston (IAH)', intl: true, status: 'CANCELLED', ship: -38, expected: -34, ro: roCancel.id, incoterm: 'DAP', place: 'Houston' });
   void PO_ACK_AOG;
 
+  // ------------------------------------------------------------ schema v2 additions (no PRNG use: earlier values unchanged)
+  // Shipments: declared values are USD; origin/destination countries come from the airport codes (holiday inputs, advisory).
+  const AIRPORT_COUNTRY: Record<string, string> = { FRA: 'DE', IST: 'TR', IAH: 'US', CDG: 'FR', ADB: 'TR', SIN: 'SG', AMS: 'NL', MIA: 'US', EMA: 'GB' };
+  const countryOfPlace = (place: string): string | undefined => AIRPORT_COUNTRY[/\(([A-Z]{3})\)/.exec(place)?.[1] ?? ''];
+  for (const sh of shipments) {
+    if (sh.declaredValue !== undefined) sh.declaredValueCurrency = 'USD';
+    const oc = countryOfPlace(sh.origin);
+    const dc = countryOfPlace(sh.destination);
+    if (oc) sh.originCountry = oc;
+    if (dc) sh.destinationCountry = dc;
+  }
+  // One foreign-currency PO (EUR) and one foreign-currency RO (GBP) with MANUAL snapshots: no invented rate is labelled as ECB.
+  const SEED_FX_REASON = 'Synthetic seed rate (demo data)';
+  const manualSnapshot = (currency: 'EUR' | 'GBP', amount: number, rate: number, when: IsoDateTime): FxSnapshot => ({
+    baseCurrency: 'USD',
+    quoteCurrency: currency,
+    amountOriginal: amount,
+    amountBase: round2(amount * rate),
+    fxRate: rate,
+    fxRateDate: when.slice(0, 10),
+    fxSource: 'MANUAL',
+    fxRetrievedAt: when,
+    manualReason: SEED_FX_REASON,
+  });
+  {
+    const orderDate = d(-70);
+    const submittedAt = at(addDays(orderDate, 1), '09:00');
+    const lines: PurchaseOrderLine[] = [{ id: `pol_seed${pad4(++lineSeq)}`, partNumber: CAT.gasket.pn, description: CAT.gasket.desc, quantity: 40, unitPrice: 110, condition: 'NE' }];
+    const eurPo: PurchaseOrder = {
+      id: 'po_seedfx01',
+      number: 'PO-26-0301',
+      supplierId: S(1),
+      status: 'CLOSED',
+      priority: 'ROUTINE',
+      orderDate,
+      promisedDeliveryDate: d(-55),
+      originalPromisedDate: d(-55),
+      actualDeliveryDate: d(-56),
+      currency: 'EUR',
+      lines,
+      shippingCost: 180,
+      notes: 'Synthetic EUR order with a manual rate snapshot (demo data).',
+      submittedAt,
+      acknowledgedAt: at(addDays(orderDate, 2), '11:00'),
+      shippedAt: at(addDays(orderDate, 4), '10:00'),
+      receivedAt: at(d(-56), '14:00'),
+      closedAt: at(d(-53), '15:00'),
+      fx: manualSnapshot('EUR', 4580, 1.08, submittedAt),
+      createdAt: at(orderDate, '08:00'),
+      updatedAt: at(d(-53), '15:00'),
+    };
+    pos.push(eurPo);
+    const approvedAt = at(d(-22), '09:00');
+    const gbpRo: RepairOrder = {
+      id: 'ro_seedfx01',
+      number: 'RO-26-0101',
+      itemType: 'COMPONENT',
+      partNumber: CAT.brake.pn,
+      serialNumber: 'SYN-BRK-4417',
+      description: CAT.brake.desc,
+      vendorId: S(5),
+      status: 'IN_REPAIR',
+      priority: 'ROUTINE',
+      workscope: 'Repair/overhaul as required per CMM',
+      removalReason: 'Removed for scheduled shop visit (synthetic)',
+      removalDate: d(-35),
+      sentDate: d(-32),
+      vendorReceivedDate: d(-28),
+      quoteReceivedDate: d(-24),
+      quoteApprovedDate: d(-22),
+      expectedCompletionDate: d(12),
+      contractedTatDays: 45,
+      currency: 'GBP',
+      estimatedCost: 8000,
+      quotedCost: 7400,
+      quotedFx: manualSnapshot('GBP', 7400, 1.27, approvedAt),
+      notes: 'Synthetic GBP repair with a manual rate snapshot (demo data).',
+      createdAt: at(d(-35), '08:00'),
+      updatedAt: at(d(-20), '15:00'),
+    };
+    ros.push(gbpRo);
+  }
+
   // ------------------------------------------------------------ activity
   const activity: ActivityLogEntry[] = [];
   let actSeq = 0;
@@ -724,6 +810,7 @@ export function generateSeed(today: IsoDate, nowIso?: IsoDateTime): DbState {
   return {
     schemaVersion: SCHEMA_VERSION,
     seededAt: nowIso ?? at(today, '08:00'),
+    settings: { homeCountry: 'TR' },
     suppliers,
     purchaseOrders: pos,
     spareParts: parts,

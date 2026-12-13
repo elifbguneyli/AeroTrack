@@ -18,16 +18,23 @@ export async function deleteCached(url: string, cacheStorage: CacheStorage | und
   return cache.delete(url);
 }
 
+/** Optional integrity hooks (ADR-0014 §2): a hash tap on the download stream and a step after a successful put. */
+export interface DownloadIntegrity {
+  tap: () => TransformStream<Uint8Array, Uint8Array>;
+  afterStore: (cache: Cache) => Promise<void>;
+}
+
 /**
  * Ensures the file at `url` is in the cache (downloading it with progress if needed) and returns the cached
- * response body. Throws on HTTP errors, size mismatches or abort.
+ * response body. Throws on HTTP errors, size or checksum mismatches or abort; on any failure after the request
+ * started, the cache entry is deleted so a partial file is never kept.
  */
 export async function fetchModelToCache(
   url: string,
   expectedBytes: number,
   onProgress: (p: LoadProgress) => void,
   signal?: AbortSignal,
-  deps: { fetchFn?: typeof fetch; cacheStorage?: CacheStorage } = {},
+  deps: { fetchFn?: typeof fetch; cacheStorage?: CacheStorage; integrity?: DownloadIntegrity } = {},
 ): Promise<ReadableStream<Uint8Array>> {
   const fetchFn = deps.fetchFn ?? globalThis.fetch.bind(globalThis);
   const cacheStorage = deps.cacheStorage ?? globalThis.caches;
@@ -55,7 +62,16 @@ export async function fetchModelToCache(
       }
     },
   });
-  await cache.put(url, new Response(response.body.pipeThrough(counter), { headers: { 'content-length': String(expectedBytes) } }));
+  let body = response.body.pipeThrough(counter);
+  if (deps.integrity) body = body.pipeThrough(deps.integrity.tap());
+  try {
+    await cache.put(url, new Response(body, { headers: { 'content-length': String(expectedBytes) } }));
+    await deps.integrity?.afterStore(cache);
+  } catch (error) {
+    // Whether a browser can commit a partly written entry after the body errors is unverified; delete defensively.
+    await cache.delete(url).catch(() => false);
+    throw error;
+  }
   const stored = await cache.match(url);
   if (!stored?.body) throw new Error('The model could not be stored in the browser cache (storage quota?).');
   return stored.body;
