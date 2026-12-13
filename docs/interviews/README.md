@@ -1,7 +1,6 @@
 # Direct technical interviews with expert agents (Assignment 2, R9)
 
-Status: **Questions prepared — interviews not yet conducted.** The owner conducts every interview personally in a new
-Claude Code session and captures screenshots. The AI team did not answer these questions on the owner's behalf.
+Status: **Interviews conducted by the owner 2026-12-12 (Viktor, Ines, Zara, Mateo); Arjun and Sienna not interviewed — technical decisions delegated by the owner (owner brief 2026-12-13) and recorded in ADR-0012/0014 and ADR-0008.** The owner conducts every interview personally in a new Claude Code session and captures screenshots. The AI team did not answer these questions on the owner's behalf. Transcripts are filed below; owner-supplied screenshots are referenced from the transcripts (the `screenshots/` folder is not yet in the repository).
 
 ## How to run an interview in Claude Code on the web (claude.ai/code)
 
@@ -64,11 +63,25 @@ as that expert) or `@agent-<agent-id>` inside a normal `claude` session.
 ## Interview set
 | Agent | Persona | Question file | Status |
 |---|---|---|---|
-| software-architect | Viktor | [software-architect-questions.md](software-architect-questions.md) | Not conducted |
-| api-integration-engineer | Ines | [api-integration-engineer-questions.md](api-integration-engineer-questions.md) | Not conducted |
-| security-reviewer | Zara (Security Engineer) | [security-engineer-questions.md](security-engineer-questions.md) | Not conducted |
-| pwa-mobile-engineer | Mateo | [pwa-engineer-questions.md](pwa-engineer-questions.md) | Not conducted |
-| agent-console-engineer | Arjun (owner of the local AI architecture) | [local-ai-engineer-questions.md](local-ai-engineer-questions.md) | Not conducted |
+| software-architect | Viktor | [software-architect-questions.md](software-architect-questions.md) | Conducted 2026-12-12 — transcript [2026-12-12-software-architect.md](2026-12-12-software-architect.md) |
+| api-integration-engineer | Ines | [api-integration-engineer-questions.md](api-integration-engineer-questions.md) | Conducted 2026-12-12 — transcript [2026-12-12-api-integration-engineer.md](2026-12-12-api-integration-engineer.md) |
+| security-reviewer | Zara (Security Engineer) | [security-engineer-questions.md](security-engineer-questions.md) | Conducted 2026-12-12 — transcript [2026-12-12-security-reviewer.md](2026-12-12-security-reviewer.md) |
+| pwa-mobile-engineer | Mateo | [pwa-engineer-questions.md](pwa-engineer-questions.md) | Conducted 2026-12-12 — transcript [2026-12-12-pwa-mobile-engineer.md](2026-12-12-pwa-mobile-engineer.md) |
+| agent-console-engineer | Arjun (owner of the local AI architecture) | [local-ai-engineer-questions.md](local-ai-engineer-questions.md) | Not interviewed — technical decisions delegated by the owner (owner brief 2026-12-13); see ADR-0012/0014 |
+
+Sienna (Supabase Auth) was not interviewed either; her technical decisions are delegated by the owner and recorded in ADR-0008.
+
+## Filed records
+
+| File | What it holds | Conducted by | Date |
+|---|---|---|---|
+| [2026-12-12-software-architect.md](2026-12-12-software-architect.md) | Viktor's answers Q1–Q6 and 14 proposed decisions | owner | 2026-12-12 |
+| [2026-12-12-api-integration-engineer.md](2026-12-12-api-integration-engineer.md) | Ines's answers on Frankfurter, Nager.Date, FX and holiday data | owner | 2026-12-12 |
+| [2026-12-12-security-reviewer.md](2026-12-12-security-reviewer.md) | Zara's findings A2-S-01…20 and decisions SD-1…SD-12 | owner | 2026-12-12 (assumed, see file header) |
+| [2026-12-12-pwa-mobile-engineer.md](2026-12-12-pwa-mobile-engineer.md) | Mateo's installability, offline, cache and update answers | owner | 2026-12-12 (assumed, see file header) |
+| [2026-12-13-owner-decisions.md](2026-12-13-owner-decisions.md) | Owner brief to Maya with the approved decisions (verbatim) | owner | 2026-12-13 |
+
+Each transcript body is copied verbatim from the owner-supplied source; only the header block at the top of each file was added.
 
 ## Transcript template
 ```markdown
