@@ -361,6 +361,41 @@ Reduced scope (owner decision): gates once, one browser smoke, no new framework,
 | FX (Frankfurter client, cache, manual rate, snapshots) | AUTOMATED with recorded fixtures and MOCKED fetch; smoke exercised manual path with host blocked | `frankfurter.test.ts`, `money.test.ts`, `fx-workflows.test.ts`, `FxRatePanel.test.tsx` |
 
 **NOT yet verified live** (no test, mocked only, or sandbox-impossible): Supabase sign-in, Google sign-in, MFA enrolment and challenge, RLS against a real project; live Frankfurter CORS and response shape; GitHub branch, PR and merge; Netlify Deploy Preview and redeploy; real-device install (iOS and Android) and Lighthouse installability; Gemma's real proposal (no WebGPU in sandbox, no inference run). These are verified at the owner phases P-A, P-B and P-C. Nothing in this list is claimed to work.
+See **Assignment 2 live verification (2026-12-13)** below for the owner's live results.
 
 ### Recommendation
 Go for the educational demo in demo mode (gates green). No-go for claiming the live auth, pipeline and install features until P-A to P-C are signed off.
+
+## Assignment 2 live verification (2026-12-13) — owner, production `d9fd4b1`
+
+Performed by the owner on https://aerotrack-v2.netlify.app (production, built from `main`). Screenshots kept by the owner.
+Automated gate on `main`: `npm run check` green (910 tests, 28/28 knowledge examples); `build` passed on `d9fd4b1`.
+
+| Area | Live result | Evidence / note |
+|---|---|---|
+| Frankfurter API | **PASS** | PO-26-0319: EUR 1,100 converted to USD 1,190.20 at the ECB reference rate 1.082 (1,100 × 1.082 = 1,190.20). Rate snapshot saved on the PO and reflected in the dashboard KPI. Browser call worked under the production CSP. |
+| Email/password sign-in, Google sign-in, sign-out | **PASS** | Email confirmation required before first sign-in. |
+| super_admin role and MFA (TOTP, aal2) | **PASS** | Role set by SQL in Supabase; aal2 step-up used for approve, pull request and merge. |
+| Viewer sign-up and UI authorization | **PASS** | New accounts start as viewer; Agent Console change controls are available to super_admin only. |
+| Password reset | **PARTIAL** | super_admin: recovery email arrived and opened the reset page, but saving failed with the generic message (see L-1). Viewer: the reset request returned HTTP 429 (Supabase email rate limit on the built-in email service; not retried). |
+| PWA | **PASS (desktop)** | Installed from desktop Chrome; offline page and stored business data available offline. Real phone install (iOS/Android) not tested. |
+| Assignment 1 site | **PASS** | https://aerotrack-mro.netlify.app reachable, no apparent change. |
+| Step 15 live change | **PASS** | Gemma generated the release note in the live Agent Console; diff reviewed, approved with MFA; PR [#6](https://github.com/elifbguneyli/AeroTrack/pull/6) created by the console; `build` and `path-policy` passed on the exact head; merged as `d9fd4b1`; Netlify redeployed automatically; new note visible on How It Works. |
+
+### Fixes needed to reach Step 15 (all through PRs with required checks and owner approval)
+| PR | Change | Why |
+|---|---|---|
+| [#2](https://github.com/elifbguneyli/AeroTrack/pull/2) | Proposal prompt: one-edit example, search and replace together | Gemma returned invalid JSON and split edits |
+| [#3](https://github.com/elifbguneyli/AeroTrack/pull/3) | Release-note mode: Gemma writes only `{date, text}`; app code builds the edit from the current file | Gemma could not copy a search line (used two spaces). Validation, diff, MFA, CI unchanged |
+| [#4](https://github.com/elifbguneyli/AeroTrack/pull/4) | First console-created PR; **closed, not merged** | `build` failed: two tests read the live `how-it-works.json` |
+| [#5](https://github.com/elifbguneyli/AeroTrack/pull/5) | Tests use a fixed fixture; How It Works test checks note text, not date | Tests no longer break when a release note is added |
+
+### Known limitations (accepted for the educational MVP)
+| ID | Limitation | Status |
+|---|---|---|
+| L-1 | Password reset fails for an account with MFA. The reset link gives an aal1 session; Supabase requires aal2 to change the password of an MFA user (expected code `insufficient_aal`), and `UpdatePasswordPage` maps unknown codes to "Something went wrong". | Root cause from code review; **exact error code not yet confirmed** (Network tab or Supabase Auth logs). Workaround: change the password while signed in at aal2. Fix (step-up on the reset page) not implemented. |
+| L-2 | Viewer password reset not completed: HTTP 429 from the email rate limit. | Retry after the limit window to complete the check. |
+| L-3 | The Propose panel keeps its state in memory: the first MFA step-up or an hourly token refresh resets it, and a saved proposal cannot be resumed. | Workaround: complete the flow in one sitting after one aal2 verification. |
+| L-4 | Proposal record of closed PR #4 still shows `PR_OPEN` in `agent_proposals`. | Harmless: the PR is closed and `main` has moved, so it cannot be merged. |
+| L-5 | Netlify Free plan cannot restrict `SUPABASE_SECRET_KEY` to Functions scope. | Mitigated: Production-only value, only functions read it, Vite exposes `VITE_` names only, build fails on `sb_secret_` in `dist/`. |
+| L-6 | Not tested: real phone install, automated accessibility (axe) scan. | Open. |
