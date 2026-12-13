@@ -20,19 +20,7 @@ export const NAV_ITEMS: NavItem[] = [
   { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-/** Titles for routes that are not in the primary navigation (auth pages). */
-const EXTRA_TITLES: Record<string, string> = {
-  '/auth/sign-in': 'Sign in',
-  '/auth/sign-up': 'Create an account',
-  '/auth/callback': 'Signing in',
-  '/auth/reset-password': 'Reset password',
-  '/auth/update-password': 'Set a new password',
-  '/account': 'Account',
-};
-
 export function titleForPath(pathname: string): string {
-  const extra = EXTRA_TITLES[pathname];
-  if (extra) return extra;
   const match = NAV_ITEMS.filter((i) => (i.to === '/' ? pathname === '/' : pathname === i.to || pathname.startsWith(`${i.to}/`)))
     .sort((a, b) => b.to.length - a.to.length)[0];
   return match?.label ?? 'Page not found';
