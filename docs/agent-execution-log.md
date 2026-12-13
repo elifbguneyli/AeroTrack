@@ -131,3 +131,20 @@ agents through copied Claude Code commands.
 | Interview preparation | Main session | `docs/interviews/*` | Questions for Viktor, Ines, Zara, Mateo, Arjun. **Interviews not conducted** — the owner runs them |
 
 No application features, credentials, production deployment changes or merges to `main` were made.
+
+## Assignment 2 — build and verification (2026-12-12 to 2026-12-13, HEAD `1713f99`)
+Source: git history and `docs/reviews/a2/`. Parallel waves are inferred from the review file names and commit order; the Orchestrator's own dispatch record is not in this log `[ASSUMPTION]`.
+
+| Work package | Performed by | Result |
+|---|---|---|
+| WP1.2 to WP1.4 ADRs (PWA, Frankfurter, data model, agent pipeline, local AI integrity) | Mateo, Ines, Tomasz, Viktor, Arjun, with Zara reviewing | ADR-0010 to ADR-0014; reviews WP1.2 to WP1.4 |
+| WP1.6 to WP1.10 (public config and demo mode, shared agent-change policy, LiteRT runtime lock, data-safety UI) | Owen, Viktor, Arjun, Nina; Zara and Rafael reviewed | Reviews WP1.6 to WP1.10 |
+| WP2.0 to WP2.2 (multi-currency schema v2, FX snapshots, 1 to 2 migration) | Tomasz specified, Sofia reviewed, Diego built | Commit `f99b8de` |
+| FX integration, PWA, How It Works page | Ines, Mateo, Nina | Commits `bb7fe7e`, `d2d5026`, `770f4f5` (fix `f3d8f46` removed auth routes included by mistake) |
+| WP3 Supabase auth, roles, RLS, MFA, `requireRole` | Sienna, Diego; Zara review | Commit `add22bd`; `WP3-security-reviewer.md` |
+| WP4 agent pipeline server and Propose panel | Arjun, Diego, Nina; Zara client and server reviews | Commits `3a7349e`, `1713f99` |
+| WP5 verification (this entry) | Rafael | Gates green (909 tests, 28/28 examples); smoke 27/27 after two one-line fixes (test fixture, `.table-wrap` overflow); report in `docs/test-report.md` |
+
+Reviews: Zara (security, WP1.2 to WP4, client and server), Rafael (WP1.6, WP1.10, WP5), Harald domain reviews under `docs/reviews/domain`, Wren and Sable design reviews under `docs/reviews/design`.
+Not done by agents: Supabase, Google, GitHub and Netlify live set-up, real-device install, Gemma real run. These are owner phases P-A to P-C.
+No commits, merges or deploy changes were made by the WP5 run.

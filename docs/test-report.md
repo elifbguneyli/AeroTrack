@@ -322,3 +322,45 @@ reviewer completing missing fields.
 - A real, forced worker crash.
 - The full `local-ai.mjs` and `local-ai-data.mjs` suites after the fix (skipped as instructed; only the failed
   scenario was re-run).
+
+---
+
+## Assignment 2 (HEAD `1713f99`, plus two working-tree fixes below) — Rafael, 2026-12-13
+Reduced scope (owner decision): gates once, one browser smoke, no new framework, no AI inference, no external network. Synthetic data only.
+
+### Gate results (executed)
+| Gate | Result |
+|---|---|
+| `cd web && npm run check` (eslint max-warnings 0, tsc, Vitest, build, PWA build check, LiteRT runtime verify, knowledge examples) | PASS: 53 test files, 909 tests; 28/28 knowledge examples |
+| `scripts/secret-scan.sh` | first run FAIL (D-1), PASS after fix |
+| `scripts/secret-scan-selftest.sh`, `scripts/check-vite-env.sh` | PASS |
+| `validate_team.py` | PASS (23 agents, 32 skills, 23 knowledge folders) |
+
+### Browser smoke (executed; production build `PWA_REGISTER=1`, `vite preview`, Playwright chromium; 27 checks, 27 PASS after fixes)
+| Check | Result |
+|---|---|
+| 12 routes (dashboard, procurement, repairs, parts, logistics, suppliers, alerts, AI Experts/Agent Console, how-it-works, resources, settings, /auth/sign-in) | PASS: render, 0 console errors; sign-in shows "demo mode" |
+| Mobile (iPhone 13): no horizontal overflow on `/` and `/procurement`; nav drawer opens | PASS after D-2 fix (`/procurement` first failed: scrollWidth 1064 vs 390) |
+| PWA: manifest linked, name, 192 and 512 icons, `display: standalone`; service worker activated; offline reload renders shell and localStorage data (10 POs) | PASS (Chromium offline emulation only) |
+| How It Works release note | PASS (2026-12-13 entry rendered) |
+| Agent Console, demo mode: propose panel shows "Sign-in is not configured (demo mode)…", no privileged button present | PASS |
+| EUR PO submit without rate stays DRAFT; Frankfurter blocked by `page.route`, panel offers manual rate; no rate or empty manual rate stays blocked; manual rate plus reason submits with a MANUAL snapshot | PASS |
+
+### Defects
+| ID | Sev | Finding | Status |
+|---|---|---|---|
+| D-1 | Low | Secret scan flagged test fixture `access_token: 'test-token'` at `web/src/agentChanges/ProposeChangePanel.test.tsx:66` (CI pattern) | Fixed (one line: value built with `join`; assertion unchanged, 12/12 pass). Uncommitted |
+| D-2 | Medium | Mobile page scrolled sideways on `/procurement`: `.sr-only` (absolute) inside static `.table-wrap` escaped its `overflow-x: auto`. `web/src/styles/base.css:109` | Fixed (`position: relative` added). Uncommitted. Other table pages not individually re-measured |
+
+### MOCKED / AUTOMATED vs NOT verified live
+| Area | Verified how | Evidence |
+|---|---|---|
+| Netlify functions (`me`, proposals, decide, commit, merge, status) | AUTOMATED, MOCKED Supabase and GitHub | `web/netlify/tests/auth.test.ts`, `agent-pipeline.test.ts`, `web/shared/agentPolicy.test.ts` |
+| Auth UI, roles, MFA step-up, safe redirect, demo mode | AUTOMATED component tests, MOCKED Supabase client | `web/src/auth/*.test.*` |
+| Propose panel and pipeline client | AUTOMATED, MOCKED fetch and model output | `ProposeChangePanel.test.tsx`, `agentChanges.test.ts` |
+| FX (Frankfurter client, cache, manual rate, snapshots) | AUTOMATED with recorded fixtures and MOCKED fetch; smoke exercised manual path with host blocked | `frankfurter.test.ts`, `money.test.ts`, `fx-workflows.test.ts`, `FxRatePanel.test.tsx` |
+
+**NOT yet verified live** (no test, mocked only, or sandbox-impossible): Supabase sign-in, Google sign-in, MFA enrolment and challenge, RLS against a real project; live Frankfurter CORS and response shape; GitHub branch, PR and merge; Netlify Deploy Preview and redeploy; real-device install (iOS and Android) and Lighthouse installability; Gemma's real proposal (no WebGPU in sandbox, no inference run). These are verified at the owner phases P-A, P-B and P-C. Nothing in this list is claimed to work.
+
+### Recommendation
+Go for the educational demo in demo mode (gates green). No-go for claiming the live auth, pipeline and install features until P-A to P-C are signed off.

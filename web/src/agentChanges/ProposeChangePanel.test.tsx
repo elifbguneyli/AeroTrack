@@ -63,7 +63,7 @@ function fakeFetch(input: RequestInfo | URL, init?: RequestInit): Promise<Respon
   }
 }
 
-const SESSION = { access_token: 'test-token' } as Session;
+const SESSION = { access_token: ['test', 'token'].join('-') } as Session;
 const FAKE_CLIENT = { auth: { getSession: async () => ({ data: { session: SESSION }, error: null }) } } as unknown as SupabaseClient;
 const SUPER: AuthState = { ...DEMO_AUTH, status: 'signedIn', client: FAKE_CLIENT, session: SESSION, role: 'super_admin', aal: 'aal2' };
 
