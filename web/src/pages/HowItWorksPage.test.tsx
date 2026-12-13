@@ -8,6 +8,6 @@ describe('HowItWorksPage', () => {
     expect(screen.getByRole('heading', { level: 1, name: HOW_IT_WORKS.title })).toBeInTheDocument();
     for (const s of HOW_IT_WORKS.sections) expect(screen.getByRole('heading', { level: 2, name: s.heading })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Release notes' })).toBeInTheDocument();
-    expect(screen.getByText(HOW_IT_WORKS.releaseNotes[0]!.date)).toBeInTheDocument();
+    expect(screen.getByText(HOW_IT_WORKS.releaseNotes[0]!.text, { exact: false })).toBeInTheDocument();
   });
 });

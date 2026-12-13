@@ -2,7 +2,6 @@
  * MOCKED tests for the WP-4 "Propose a change" panel: fetch is stubbed (no real functions, no GitHub) and the local
  * engine is a fake LocalAiApi whose generate() returns fixed text. No real inference runs here.
  */
-import { readFileSync } from 'node:fs';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
@@ -13,7 +12,21 @@ import { AuthContext, DEMO_AUTH, type AuthState } from '../auth/authContext';
 import { createAgentApi, type StepUp } from './api';
 import { DEFAULT_TARGET, ProposeChangePanel } from './ProposeChangePanel';
 
-const BASE = readFileSync('src/content/how-it-works.json', 'utf8');
+// Fixed fixture in the layout of web/src/content/how-it-works.json, so new live release notes cannot break these tests.
+const BASE = `{
+  "title": "How AeroTrack works",
+  "intro": "Synthetic test fixture.",
+  "sections": [
+    {
+      "heading": "Architecture in brief",
+      "body": "Fixture section text."
+    }
+  ],
+  "releaseNotes": [
+    { "date": "2026-12-13", "text": "Added the How it works page." }
+  ]
+}
+`;
 const BASE_SHA = 'a'.repeat(40);
 const HEAD_SHA = 'b'.repeat(40);
 const MERGE_SHA = 'c'.repeat(40);
