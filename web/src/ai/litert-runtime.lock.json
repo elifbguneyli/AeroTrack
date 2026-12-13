@@ -1,0 +1,47 @@
+{
+  "package": "@litert-lm/core",
+  "version": "0.20.0",
+  "tarballIntegrity": "sha512-F89VykxY1aIGeB5TzkASMwaYPGgOd8AFxURPHvnnz4CoRm9yLn/IMJvtnCxsuBOCsIKClnheJz+NmwtEDXSOBg==",
+  "files": [
+    {
+      "path": "wasm/litertlm_wasm_asyncify_internal.js",
+      "bytes": 305070,
+      "sha256": "d061ba60a6912aeb568428bd8d6d350c0245fd1f5119f0e1c89376a31f2c10bf"
+    },
+    {
+      "path": "wasm/litertlm_wasm_asyncify_internal.wasm",
+      "bytes": 36439447,
+      "sha256": "0337eea19fe42c1d3bda45e9e43b27a03bca398339769660d6d005027344653c"
+    },
+    {
+      "path": "wasm/litertlm_wasm_compat_asyncify_internal.js",
+      "bytes": 305281,
+      "sha256": "ce1b6ed02b4d8769e126ee96b3fb959132bbb9dd57e3d26989c5a33d1eec428b"
+    },
+    {
+      "path": "wasm/litertlm_wasm_compat_asyncify_internal.wasm",
+      "bytes": 36263043,
+      "sha256": "64bc69881be4953d5e69aef035e52bc0c818e82e9b71ba437e7aa5135c96582a"
+    },
+    {
+      "path": "wasm/litertlm_wasm_compat_internal.js",
+      "bytes": 297741,
+      "sha256": "853c66e7ca4106e6d4a057a3aa371e809d4c3147788e3c5bcf05d8611af3a70f"
+    },
+    {
+      "path": "wasm/litertlm_wasm_compat_internal.wasm",
+      "bytes": 23518973,
+      "sha256": "76cd5145ff1a018c8854104933efb5c9cf0bf16719467e16e1eff3f1da297444"
+    },
+    {
+      "path": "wasm/litertlm_wasm_internal.js",
+      "bytes": 297501,
+      "sha256": "9d4bc52ef0fe3d0158cdb1358bf3877d76ba160d805c51112818d83d88544c4b"
+    },
+    {
+      "path": "wasm/litertlm_wasm_internal.wasm",
+      "bytes": 23695319,
+      "sha256": "22047d315996978099c204e7664c0b8011a4937d7e54b5a4d209dcc29a410c2b"
+    }
+  ]
+}

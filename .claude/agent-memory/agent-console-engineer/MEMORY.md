@@ -1,0 +1,1 @@
+- WP1.9 (2026-12-13): never `await` cancel() on a cloned/tee'd Response body (hangs until the other branch cancels). TS 6 DOM lib lacks Transformer.cancel; type it via intersection. Use Uint8Array<ArrayBuffer> for BodyInit/BufferSource params. Coordinator rule: netlify.toml edits limited to what the brief names.

@@ -1,9 +1,11 @@
 /**
  * Gemma 4 E2B on Google's LiteRT-LM Web runtime (WebGPU). The model is downloaded with consent into the Cache
- * API (download.ts) and streamed into the engine. The WASM runtime loads from its pinned official CDN path.
+ * API (download.ts), hashed while it streams (integrity.ts), and streamed into the engine. The WASM runtime loads
+ * from our own origin (/litert/<version>/, ADR-0014 §1). A cached file that failed its checksum is never loaded.
  */
 import { GEMMA_BYTES, GEMMA_URL, LITERT_WASM_BASE } from './models';
 import { fetchModelToCache } from './download';
+import { gemmaDownloadIntegrity, MISMATCH_MESSAGE, ModelIntegrityError, readIntegrity, type HasherFactory } from './integrity';
 import type { ChatMessage, GenerateOptions, LoadProgress, LocalEngine } from './types';
 
 type LiteRt = typeof import('@litert-lm/core');
@@ -22,8 +24,20 @@ export class LiteRtGemmaEngine implements LocalEngine {
   readonly device = 'webgpu' as const;
   private engine: LiteEngine | null = null;
 
+  private readonly deps: { cacheStorage?: CacheStorage; hasherFactory?: HasherFactory; fetchFn?: typeof fetch };
+
+  constructor(deps: { cacheStorage?: CacheStorage; hasherFactory?: HasherFactory; fetchFn?: typeof fetch } = {}) {
+    this.deps = deps;
+  }
+
   async load(onProgress: (p: LoadProgress) => void, signal?: AbortSignal): Promise<void> {
-    const stream = await fetchModelToCache(GEMMA_URL, GEMMA_BYTES, onProgress, signal);
+    // Unknown bytes are not fed to the WASM parser (ADR-0014 §2, state "mismatch").
+    if ((await readIntegrity(this.deps.cacheStorage ?? globalThis.caches)) === 'mismatch') throw new ModelIntegrityError(MISMATCH_MESSAGE);
+    const stream = await fetchModelToCache(GEMMA_URL, GEMMA_BYTES, onProgress, signal, {
+      fetchFn: this.deps.fetchFn,
+      cacheStorage: this.deps.cacheStorage,
+      integrity: gemmaDownloadIntegrity(this.deps.hasherFactory),
+    });
     onProgress({ phase: 'initializing', loadedBytes: GEMMA_BYTES, totalBytes: GEMMA_BYTES, fromCache: true });
     const lib = await import('@litert-lm/core');
     await lib.getOrLoadGlobalLiteRtLm(LITERT_WASM_BASE); // safe to call again after unload/reload in the same tab

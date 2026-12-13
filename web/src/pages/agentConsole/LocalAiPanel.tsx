@@ -1,11 +1,46 @@
 import { useId, useState } from 'react';
-import { Cpu, Download, HardDrive, Power, Trash2, X } from 'lucide-react';
+import { Cpu, Download, HardDrive, Power, ShieldCheck, Trash2, X } from 'lucide-react';
 import { blockersFor, deviceFor } from '../../ai/compat';
-import { useLocalAi } from '../../ai/localAiContext';
+import { MISMATCH_MESSAGE } from '../../ai/integrity';
+import { useLocalAi, type LocalAiApi } from '../../ai/localAiContext';
 import { MODELS, formatBytes, type ModelId } from '../../ai/models';
 import { ExternalLink } from '../../components/ExternalLink';
 import { StatusBadge } from '../../components/StatusBadge';
 import { repoFileUrl } from '../../lib/agentPrompts';
+
+/** Checksum status of the cached Gemma model and the local "Verify cached model" action (ADR-0014 §2). */
+function ModelIntegrity({ ai, disabled }: { ai: LocalAiApi; disabled: boolean }) {
+  const { integrity, verifyProgress, integrityError } = ai;
+  if (integrity === 'absent') return null;
+  return (
+    <div className="model-integrity" aria-label="Gemma model checksum">
+      {integrity === 'verified' && (
+        <p><StatusBadge tone="success" label="Gemma checksum verified" /> <span className="muted">The cached file matches the pinned SHA-256 checksum.</span></p>
+      )}
+      {integrity === 'unverified' && (
+        <>
+          <p>
+            <StatusBadge tone="warning" label="Gemma checksum not verified" />{' '}
+            <span className="muted">Chat works. Code proposals need a one-time check of the cached file on this device (no download).</span>
+          </p>
+          <button type="button" className="btn btn-ghost" disabled={disabled} onClick={() => void ai.verifyCached()}>
+            <ShieldCheck size={16} aria-hidden="true" /> Verify cached model
+          </button>
+        </>
+      )}
+      {integrity === 'verifying' && (
+        <div role="status" aria-live="polite">
+          <p><strong>Verifying the cached model…</strong> {formatBytes(verifyProgress?.loadedBytes ?? 0)} of {formatBytes(verifyProgress?.totalBytes ?? 0)}</p>
+          <progress max={verifyProgress?.totalBytes || 1} value={verifyProgress?.loadedBytes ?? 0} aria-label="Model verification progress" />
+        </div>
+      )}
+      {integrity === 'mismatch' && (
+        <p role="alert"><StatusBadge tone="danger" label="Checksum mismatch" /> <span className="danger-text">{MISMATCH_MESSAGE}</span></p>
+      )}
+      {integrityError && <p className="danger-text" role="alert">Could not verify the cached model: {integrityError}</p>}
+    </div>
+  );
+}
 
 /** Consent-gated model selection, download progress, initialisation status and device compatibility. */
 export function LocalAiPanel() {
@@ -27,6 +62,7 @@ export function LocalAiPanel() {
         <div className="local-ai-ready">
           <StatusBadge tone="success" label={`Local model ready: ${m.label} on ${status.device === 'webgpu' ? 'WebGPU' : 'CPU (WASM)'}`} />
           <span className="muted">Runs entirely in this browser. No API key, no cloud AI service; conversations never leave this device.</span>
+          {status.modelId === 'gemma-4-e2b' && <ModelIntegrity ai={ai} disabled={false} />}
           <div className="action-row">
             <button type="button" className="btn btn-ghost" onClick={() => void ai.unload()}><Power size={16} aria-hidden="true" /> Unload model</button>
             <button type="button" className="btn btn-ghost" onClick={() => void ai.removeDownloaded()}><Trash2 size={16} aria-hidden="true" /> Delete downloaded files</button>
@@ -81,6 +117,8 @@ export function LocalAiPanel() {
       {blockers.length > 0 && (
         <ul className="warn-text">{blockers.map((b) => <li key={b}>{b}</li>)}</ul>
       )}
+
+      <ModelIntegrity ai={ai} disabled={busy} />
 
       {status.state === 'error' && <p className="danger-text" role="alert">Could not start {MODELS[status.modelId].label}: {status.message}</p>}
 

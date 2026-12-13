@@ -6,7 +6,9 @@ import { AGENTS, SKILLS } from '../agents/registry';
 import { checkDevice, blockersFor, deviceFor, type DeviceReport } from './compat';
 import { fetchModelToCache, MODEL_CACHE } from './download';
 import { draftToProfile, loadChats, loadCustomAgents, saveChats, saveCustomAgents, slugify, CHATS_KEY, CUSTOM_AGENTS_KEY } from './localStore';
-import { GEMMA_URL, LITERT_VERSION, MODELS, formatBytes } from './models';
+import { GEMMA_URL, LITERT_VERSION, LITERT_WASM_BASE, MODELS, formatBytes } from './models';
+import runtimeLock from './litert-runtime.lock.json';
+import netlifyToml from '../../../netlify.toml?raw';
 import { buildAgentPrompt, buildConsolidationPrompt, buildGeneratorPrompt, parseGeneratedAgent, pickSpecialists, retrieveFor } from './prompts';
 import { Bm25Index, chunkMarkdown, loadKnowledgeIndex } from './retrieval';
 import pkgLock from '../../package-lock.json';
@@ -46,9 +48,26 @@ describe('model catalogue', () => {
     expect(formatBytes(519_137_249)).toBe('519 MB');
   });
 
-  it('pins the LiteRT-LM CDN runtime path to the installed @litert-lm/core version', () => {
-    const lock = pkgLock as { packages: Record<string, { version?: string }> };
-    expect(lock.packages['node_modules/@litert-lm/core']?.version).toBe(LITERT_VERSION);
+  it('self-hosts the LiteRT-LM runtime at a same-origin path pinned to the installed version and the hash lock (ADR-0014)', () => {
+    const lock = pkgLock as { packages: Record<string, { version?: string; integrity?: string }> };
+    const entry = lock.packages['node_modules/@litert-lm/core'];
+    expect(entry?.version).toBe(LITERT_VERSION);
+    expect(runtimeLock.version).toBe(LITERT_VERSION);
+    expect(runtimeLock.tarballIntegrity).toBe(entry?.integrity);
+    expect(LITERT_WASM_BASE).toBe(`/litert/${LITERT_VERSION}/`);
+    expect(new URL(LITERT_WASM_BASE, 'https://app.example.com').origin).toBe('https://app.example.com');
+    // All four variants (the browser picks one by relaxed-SIMD and JSPI support), .js + .wasm each.
+    expect(runtimeLock.files).toHaveLength(8);
+    expect(runtimeLock.files.reduce((n, f) => n + f.bytes, 0)).toBe(121_122_375);
+    for (const f of runtimeLock.files) expect(f.sha256).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('the CSP no longer allows any third-party script host (jsDelivr removed)', () => {
+    const csp = /Content-Security-Policy = "([^"]+)"/.exec(netlifyToml)?.[1] ?? '';
+    expect(csp).not.toBe('');
+    expect(csp).not.toMatch(/jsdelivr/i);
+    expect(/script-src ([^;]+)/.exec(csp)?.[1]?.trim()).toBe("'self' 'wasm-unsafe-eval'");
+    expect(csp).toContain("worker-src 'self'");
   });
 });
 

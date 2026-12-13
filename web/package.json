@@ -9,8 +9,10 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && npm run version-json",
+    "build": "tsc -b && vite build && npm run version-json && npm run litert-runtime",
     "version-json": "node scripts/write-version-json.mjs",
+    "litert-runtime": "node scripts/copy-litert-runtime.mjs",
+    "litert-runtime:verify-dist": "node scripts/copy-litert-runtime.mjs --verify-dist",
     "preview": "vite preview",
     "lint": "eslint . --max-warnings=0",
     "typecheck": "tsc -b",
@@ -23,6 +25,7 @@
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
     "@litert-lm/core": "0.20.0",
+    "@supabase/supabase-js": "2.120.0",
     "lucide-react": "1.84.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
