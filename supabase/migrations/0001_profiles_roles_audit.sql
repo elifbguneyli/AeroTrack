@@ -74,7 +74,7 @@ create index audit_events_actor_at on public.audit_events (actor, at);
 alter table public.audit_events enable row level security;
 
 revoke all on public.audit_events from anon, authenticated;
--- service_role keeps insert + select only (defence in depth; the triggers below are authoritative).
+-- service_role gets insert only (granted at the end; the triggers below are authoritative).
 revoke update, delete, truncate on public.audit_events from service_role;
 
 create function public.audit_events_append_only()
@@ -173,6 +173,15 @@ create trigger user_roles_audit_update
 create trigger user_roles_audit_insert
   after insert on public.user_roles
   for each row when (new.role <> 'viewer') execute function public.log_role_change();
+
+-- ---------------------------------------------------------------------------------------------------------------
+-- Explicit table privileges. Projects created with "Grant API access to new tables automatically" OFF give the API
+-- roles no table privileges, so grant only what is needed. RLS policies above still limit every row.
+-- ---------------------------------------------------------------------------------------------------------------
+grant select on public.user_roles, public.profiles to authenticated;  -- own row only (RLS policies)
+grant select on public.user_roles to service_role;                     -- functions read the caller's role
+grant select on public.app_settings to service_role;                   -- functions read the kill switch
+grant insert on public.audit_events to service_role;                   -- functions append audit rows
 
 commit;
 

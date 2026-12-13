@@ -34,5 +34,7 @@ alter table public.agent_proposals enable row level security;
 revoke all on public.agent_proposals from anon, authenticated;
 -- service_role keeps select, insert and update; no hard deletes (BR-10 spirit: proposals are history).
 revoke delete, truncate on public.agent_proposals from service_role;
+-- Explicit grant (projects with automatic API grants OFF): functions create, read and update proposals.
+grant select, insert, update on public.agent_proposals to service_role;
 
 commit;
