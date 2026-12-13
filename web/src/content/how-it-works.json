@@ -16,6 +16,7 @@
     }
   ],
   "releaseNotes": [
-    { "date": "2026-12-13", "text": "Added the How it works page." }
+    { "date": "2026-12-13", "text": "Added the How it works page." },
+    { "date": "2026-12-13", "text": "Agent pipeline demo completed through the Agent Console." }
   ]
 }
