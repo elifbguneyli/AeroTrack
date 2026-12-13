@@ -2,6 +2,7 @@
 
 Status: Proposed (supersedes [ADR-0002](ADR-0002-persistence-localstorage-supabase-deferred.md) **for authentication only**;
 ADR-0002 stays valid for business data in localStorage)
+Implementation note (WP-3, 2026-12-13, reduced MVP scope by owner): migration is `0001_profiles_roles_audit.sql`; no `user_roles` writer-guard trigger (service_role and the owner write roles), no `is_super_admin()`, profiles are client read-only; TOTP enrol/challenge UI deferred (server `aal2` option in `requireRole` is ready); CSP uses `https://*.supabase.co`.
 Date: 2026-12-13   Deciders: owner (OD-8, OD-9, OD-14 approved 2026-12-13; remaining auth technical decisions
 delegated to Sienna, owner brief 2026-12-13); Sienna (Supabase Auth Engineer, author).
 Reviewers (R1): Zara (security veto), Viktor. Related: [ADR-0009](ADR-0009-netlify-functions-secrets-and-fail-closed.md)

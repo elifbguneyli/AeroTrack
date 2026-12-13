@@ -14,6 +14,46 @@ Dashboard menu names change often; where a label below might differ on your scre
 Placeholders: `<project-ref>` = your Supabase project reference (shown in the project URL), `<owner-uid>` = your
 user UID from Authentication → Users. Never type real values into any repository file.
 
+## Quick checklist (reduced MVP scope, WP-3) — do these in order
+Details for each item are in the numbered steps below. Placeholders only; type real values in the dashboards.
+1. **Supabase project and keys** (steps 1–2). Note the project URL and the publishable key (`sb_publishable_…`).
+2. **Email sign-in with confirmation** (step 3): Authentication → Sign In / Providers → Email **on**, **Confirm
+   email on**, **Secure password change on** (a password change needs a recent sign-in), minimum password length
+   **10**, anonymous sign-ins **off**.
+3. **URLs** (step 4): Site URL `https://aerotrack-v2.netlify.app`; Redirect URLs exactly
+   `https://aerotrack-v2.netlify.app/auth/callback` and `http://localhost:5173/auth/callback`.
+4. **Google** (steps 5–6): Google Cloud → OAuth client type **Web application**; Authorised JavaScript origin
+   `https://aerotrack-v2.netlify.app`; Authorised redirect URI = the Supabase callback
+   `https://<project-ref>.supabase.co/auth/v1/callback` (copy it from the Supabase Google provider page). Paste
+   Client ID and Client secret into Supabase → Google provider → **Enable**. The client secret never goes to Netlify.
+5. **Run migration 0001:** SQL Editor → New query → paste all of `supabase/migrations/0001_profiles_roles_audit.sql`
+   → **Run** (expect "Success"). Then paste `supabase/tests/0001_rls_checks.sql` → **Run** (expect only `PASS …`
+   notices; it rolls back). Then run
+   `select tablename, rowsecurity from pg_tables where schemaname = 'public';` — every row `true`.
+6. **Netlify env vars** (project `aerotrack-v2` only; fill the **Production** context only):
+
+   | Key | Scope | Secret? |
+   |---|---|---|
+   | `VITE_SUPABASE_URL` (`https://<project-ref>.supabase.co`) | Builds | No |
+   | `VITE_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`) | Builds | No |
+   | `SUPABASE_URL` (same URL) | Functions | No |
+   | `ALLOWED_ORIGIN` = `https://aerotrack-v2.netlify.app` | Functions | No |
+   | `SUPABASE_SECRET_KEY` (`sb_secret_…`, pasted straight from Supabase) | **Functions only** | **Yes** |
+
+   Without the three Functions values, `/.netlify/functions/me` answers `503 not_configured` (fail closed); without
+   the two `VITE_` values the app runs in demo mode ("Sign-in is not configured (demo mode)"). Redeploy afterwards.
+7. **Bootstrap `super_admin`** (step 12): sign up on the production site, confirm the email, copy your **User UID**
+   (Authentication → Users), then in the SQL editor only:
+   `update public.user_roles set role = 'super_admin', updated_at = now() where user_id = '<owner-uid>';`
+   Check: `select role, count(*) from public.user_roles group by role;` shows one `super_admin`. Sign out and in
+   again: the top bar shows "Account (super_admin)".
+8. **TOTP MFA:** Authentication → Multi-Factor → **TOTP (App authenticator) enabled**, Phone disabled. Then, signed in
+   as `super_admin`: Account → **Set up authenticator** → scan → enter the code. Treat the QR code and setup key like
+   a password (rule 2): no screenshot, no copy anywhere. Approve, commit and merge then ask for a 6-digit code.
+   **Lockout recovery:** Authentication → Users → you → delete the MFA factor (or
+   `delete from auth.mfa_factors where user_id = '<owner-uid>';`), then enrol again at once.
+9. **Deferred in this scope:** the agent-pipeline variables (`AGENT_PIPELINE_ENABLED`, `GITHUB_TOKEN`, P-B).
+
 ## Rules for every step
 1. **Secrets go from one dashboard straight into another dashboard.** Never paste a secret into a terminal, a file
    (including `.env`), a chat (including Claude Code), an issue, a commit or a screenshot. Never download the Google
@@ -30,7 +70,7 @@ user UID from Authentication → Users. Never type real values into any reposito
 | Steps | When |
 |---|---|
 | 1–6 (Supabase project, auth settings, Google) | Any time after review wave R1 accepts ADR-0008 |
-| 7–9 (run migration, SQL tests, audit check) | After WP3.1 has added `supabase/migrations/0001_auth_roles_audit.sql` and `supabase/tests/` to the working branch |
+| 7–9 (run migration, SQL tests, audit check) | After WP3.1 has added `supabase/migrations/0001_profiles_roles_audit.sql` and `supabase/tests/` to the working branch |
 | 10–14 (Netlify variables, deploy, bootstrap, MFA, live checks) | Pause **P-A** (after commit group C4) |
 | Migration `0002` (agent proposals, WP5.2) and its tests | Pause **P-B**, before P-B step 3 (kill-switch row); instructions in `docs/devops/runbook.md` |
 | 15 (emergency) | Only if needed; keep it bookmarked |
@@ -119,7 +159,7 @@ Google — never in Netlify, the repository or the browser.
 
 ## 7. Run the migration (after WP3.1)
 1. Supabase → **SQL Editor → New query**.
-2. Open `supabase/migrations/0001_auth_roles_audit.sql` from the repository (GitHub web view of the working branch
+2. Open `supabase/migrations/0001_profiles_roles_audit.sql` from the repository (GitHub web view of the working branch
    or PR), copy the whole file, paste, **Run**. Expect "Success". It contains no secrets.
 3. Do not edit the SQL. If it fails, copy only the **error message** (not your data) to the team.
 
@@ -216,8 +256,6 @@ reading the PR first. The A1 project `aerotrack-mro`: open its Environment varia
    (Alternative if you prefer the email: `... where user_id = (select id from auth.users where email =
    '<typed here only>' and email_confirmed_at is not null);` — the email then stays in your Supabase SQL history,
    never in the repository.)
-   If this update fails with the guard-trigger message, report the message: it means the SQL editor does not run as
-   `postgres` `[NEEDS VERIFICATION]`, and the team adjusts the guard in a reviewed migration (do not drop it yourself).
 4. Verify:
    ```sql
    select role, count(*) from public.user_roles group by role;
@@ -226,15 +264,9 @@ reading the PR first. The A1 project `aerotrack-mro`: open its Environment varia
    ```
    Expect exactly **one** `super_admin`, and one `role_changed` row `viewer → super_admin`. A second promotion attempt
    fails by design (unique index).
-5. Role-write check as the secret-key role (a demotion attempt, so the unique index cannot mask the result):
-   ```sql
-   begin;
-   set local role service_role;
-   update public.user_roles set role = 'viewer' where role = 'super_admin';
-   rollback;
-   ```
-   **Pass** only if it ends with `permission denied …` or the guard-trigger message. A `duplicate key` error or **no
-   error** is a release blocker: report it immediately.
+5. (Reduced scope, WP-3) There is no writer-guard trigger: the secret-key role (`service_role`) and you can write
+   roles; signed-in users cannot (checked by `supabase/tests/0001_rls_checks.sql`). Keep the secret key in the
+   Netlify Functions scope only.
 6. Sign out and back in on the site; the account menu should show `super_admin`.
 7. Deletion check (guard trigger vs. FK cascade): sign up and confirm a second, viewer-only test account (an address
    of yours), copy its UID (`<test-uid>`), then delete it in **Authentication → Users**. Expect success, and:
@@ -242,11 +274,10 @@ reading the PR first. The A1 project `aerotrack-mro`: open its Environment varia
    select (select count(*) from public.user_roles where user_id = '<test-uid>') as roles,
           (select count(*) from public.profiles   where id = '<test-uid>') as profiles;
    ```
-   Both counts must be **0**. If the delete fails with the guard-trigger message, report it as a
-   blocker for WP3.1 (do not drop the trigger yourself).
+   Both counts must be **0**.
 
 ## 13. Enrol TOTP MFA (before the pipeline is enabled at P-B)
-1. Signed in as `super_admin` on production → account menu → **Two-step verification** (screen from WP3.3).
+1. Signed in as `super_admin` on production → **Account** → **Two-step verification → Set up authenticator**.
 2. Scan the QR code with your authenticator app; enter the 6-digit code. Never screenshot the QR or copy the setup
    secret anywhere.
 3. Optional but recommended: enrol a second authenticator (another device) as a backup factor.

@@ -8,3 +8,5 @@
 - 2026-12-03 T19: local AI re-review appended as §9 of `docs/security-review.md` (S-10..S-17). APPROVED, 0 Critical/High; S-10 Medium = runtime JS/WASM from jsDelivr without SRI (LiteRT injects a <script>; ORT imported in worker). Self-host fix: ORT wasm already emitted in dist/assets.
 - Gotcha: e2e result files can report "pass" after an aborted run (vacuous privacy/CSP checks); check request counts before citing.
 - AI console route is `/ai-experts`; model-generated agent drafts flow into a copied `claude --agent meta-agent` command (shell-quoted).
+- 2026-12-13 WP-3 (Sienna auth): `docs/reviews/a2/WP3-security-reviewer.md` APPROVED WITH CHANGES, 0 Critical/High. Medium: reset flow used a sessionStorage tab flag; auth-js 2.120 `exchangeCodeForSession` returns `data.redirectType === 'recovery'`, so use that. Accepted CSP `*.supabase.co` for the reduced MVP. Listed the minimal MFA set M1–M5 (enrol, step-up, server `requireRole(..., {aal2:true})`, unenrol only at aal2, owner checklist).
+- Owner reduced scope (2026-12-13): report only real defects. Essentials = server-side authz, secrets, RLS deny-by-default, safe redirects.

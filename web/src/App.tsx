@@ -1,4 +1,5 @@
 import { Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './auth/AuthProvider';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { AppShell } from './components/AppShell';
 import { ToastProvider } from './components/ToastProvider';
@@ -16,6 +17,12 @@ import RepairsPage from './pages/RepairsPage';
 import ResourcesPage from './pages/ResourcesPage';
 import SettingsPage from './pages/SettingsPage';
 import SuppliersPage from './pages/SuppliersPage';
+import AccountPage from './pages/auth/AccountPage';
+import AuthCallbackPage from './pages/auth/AuthCallbackPage';
+import ResetPasswordPage from './pages/auth/ResetPasswordPage';
+import SignInPage from './pages/auth/SignInPage';
+import SignUpPage from './pages/auth/SignUpPage';
+import UpdatePasswordPage from './pages/auth/UpdatePasswordPage';
 
 /** Route table (architecture section 7). The router itself lives in main.tsx so tests can use MemoryRouter. */
 export default function App() {
@@ -23,6 +30,7 @@ export default function App() {
   const alertHasHigh = alerts.some((a) => a.severity === 'CRITICAL');
   return (
     <ThemeProvider>
+      <AuthProvider>
       <ToastProvider>
         <ErrorBoundary>
         <Routes>
@@ -38,11 +46,18 @@ export default function App() {
             <Route path="how-it-works" element={<HowItWorksPage />} />
             <Route path="resources" element={<ResourcesPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="auth/sign-in" element={<SignInPage />} />
+            <Route path="auth/sign-up" element={<SignUpPage />} />
+            <Route path="auth/callback" element={<AuthCallbackPage />} />
+            <Route path="auth/reset-password" element={<ResetPasswordPage />} />
+            <Route path="auth/update-password" element={<UpdatePasswordPage />} />
+            <Route path="account" element={<AccountPage />} />
             <Route path="*" element={<NotFoundPage />} />
           </Route>
         </Routes>
         </ErrorBoundary>
       </ToastProvider>
+      </AuthProvider>
     </ThemeProvider>
   );
 }

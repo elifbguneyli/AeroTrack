@@ -1,6 +1,7 @@
 # ADR-0009: Netlify Functions, secrets and fail-closed privileged services
 
 Status: Proposed
+Implementation note (WP-3, 2026-12-13, reduced MVP scope by owner): shared guard is plain ESM `web/netlify/functions/_shared/auth.mjs` (not `_lib/*.ts`); denial auditing and rate limiting (D6/D7) are left to the pipeline functions; extra code `role_unavailable` (503) when the role read fails.
 Date: 2026-12-13   Deciders: owner (OD-8, OD-9, OD-14, OD-15 approved 2026-12-13; addendum item 3: Deploy Previews stay
 in demo mode without authentication or privileged operations); Viktor (Software Architect, author).
 Reviewers (R1): Zara (security veto). Related: [ADR-0008](ADR-0008-auth-roles-mfa-and-previews.md) (auth, roles, MFA,

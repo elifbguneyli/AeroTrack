@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Menu, Plane } from 'lucide-react';
+import { AuthControl } from '../auth/AuthControl';
 import { DisclaimerBanner } from './DisclaimerBanner';
 import { ExternalLink } from './ExternalLink';
 import { NAV_ITEMS, titleForPath } from './navigation';
@@ -117,6 +118,7 @@ export function AppShell({ alertCount, alertHasHigh }: AppShellProps) {
               <Menu size={20} aria-hidden="true" />
             </button>
             <span className="topbar-title" data-testid="topbar-title">{title}</span>
+            <AuthControl />
             <ThemeMenu />
           </header>
           <DataSafetyNotice />
